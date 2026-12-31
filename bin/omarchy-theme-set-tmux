@@ -1,6 +1,0 @@
-#!/bin/bash
-
-# omarchy:summary=Sync current Omarchy theme environment into tmux
-# omarchy:hidden=true
-
-exec omarchy-theme-core set-tmux "$@"

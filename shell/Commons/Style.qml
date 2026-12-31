@@ -2,22 +2,12 @@ pragma Singleton
 import QtQuick
 import qs.Commons as Commons
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 
 // Shared structural style tokens for the shell. Color is the palette
 // singleton; Style holds everything else themes can influence — corner
 // rounding, gap to screen edges, state affordances, spacing, typography
 // scale, and bar dimensions.
-//
-// `cornerRadius` mirrors Hyprland's `decoration:rounding`. `gapsOut` is
-// half of Hyprland's `general:gaps_out` — Hyprland's value works well as
-// a window-to-window gap but feels too cavernous when used as the
-// distance from a panel/notification to the screen edge, so the shell
-// halves it. Themes and user Hyprland config own those values; the
-// shell picks them up by re-running `hyprctl getoption` on startup and
-// after theme IPC applies a theme.
-//
 // Typography, spacing, and bar size come from theme/shell.toml.
 // `[font] base-size` is the rem root; every `Style.font.<token>` derives
 // from it via the scale multipliers below unless the theme pins that
@@ -70,7 +60,7 @@ QtObject {
     return v.length > 0 ? v : fallback
   }
 
-  // Touchpad deltas reach shell layers already scaled by Hyprland's touchpad
+  // Touchpad deltas reach shell layers already scaled by the compositor's touchpad
   // scroll_factor, without the per-window boost terminals get; 3.0 feels like foot at 1.5.
   readonly property real touchpadScrollFactor: 3.0
 
@@ -393,14 +383,8 @@ QtObject {
     readonly property int statusSlot:     root.barToken("status-slot",     21)
   }
 
-  // Off with Hyprland's own animations, as `omarchy toggle animations` turns
-  // them off for machines that render on the CPU. Every shell animation runs
-  // for Style.duration(ms), which is then 0, so nothing is drawn in between.
-  // Tests can pin reduceMotionOverride (true/false) so the async startup
-  // hyprctl probe cannot overwrite their setting; null follows Hyprland.
-  property bool hyprlandReduceMotion: false
   property var reduceMotionOverride: null
-  readonly property bool reduceMotion: typeof reduceMotionOverride === "boolean" ? reduceMotionOverride : hyprlandReduceMotion
+  readonly property bool reduceMotion: typeof reduceMotionOverride === "boolean" ? reduceMotionOverride : false
 
   function duration(ms) {
     return reduceMotion ? 0 : ms
@@ -410,70 +394,7 @@ QtObject {
   // pointer: it starts at once and settles without a bounce.
   readonly property var easeOut: [0.23, 1.0, 0.32, 1.0, 1.0, 1.0]
 
-  property bool refreshPending: false
   property bool fontResolvePending: false
-
-  function refresh() {
-    if (hyprctlProc.running) {
-      refreshPending = true
-      return
-    }
-    hyprctlProc.running = true
-  }
-
-  function scheduleRefresh() {
-    refreshTimer.restart()
-  }
-
-  function applyRoundingOption(json) {
-    var n = Number(json.int)
-    if (isFinite(n) && n >= 0) cornerRadius = n
-  }
-
-  function applyGapsOutOption(json) {
-    var css = String(json.css || "")
-    var parts = css.match(/-?\d+(?:\.\d+)?/g) || []
-    var n = parts.length > 0 ? Number(parts[0]) : Number(json.int)
-    if (isFinite(n) && n >= 0) gapsOut = Math.max(0, Math.round(n / 2))
-  }
-
-  function applyRoundingJson(raw) {
-    try {
-      applyRoundingOption(JSON.parse(raw || "{}"))
-    } catch (e) {
-      // hyprctl missing / Hyprland not running — leave the previous value.
-    }
-  }
-
-  function applyRoundingPowerOption(json) {
-    if (json && typeof json.float === "number" && isFinite(json.float))
-      cornerRoundingPower = Math.max(1, Math.min(json.float, 10))
-  }
-
-  function applyGapsOutJson(raw) {
-    try {
-      applyGapsOutOption(JSON.parse(raw || "{}"))
-    } catch (e) {
-      // hyprctl missing / Hyprland not running — leave the previous value.
-    }
-  }
-
-  function applyBatchOptionsJson(raw) {
-    var chunks = String(raw || "").trim().split(/\n\s*\n/)
-    for (var i = 0; i < chunks.length; i++) {
-      var chunk = chunks[i].trim()
-      if (!chunk) continue
-      try {
-        var json = JSON.parse(chunk)
-        if (json.option === "decoration:rounding") applyRoundingOption(json)
-        else if (json.option === "decoration:rounding_power") applyRoundingPowerOption(json)
-        else if (json.option === "general:gaps_out") applyGapsOutOption(json)
-        else if (json.option === "animations:enabled") root.hyprlandReduceMotion = json.bool === false
-      } catch (e) {
-        // hyprctl missing / Hyprland not running — leave the previous value.
-      }
-    }
-  }
 
   // Pull typography, bar dimensions, state tokens, and spacing out of the
   // shell.toml dict that Color already parsed. Called by Commons.Color.loadShell so
@@ -550,31 +471,6 @@ QtObject {
     styleOverrides = styleOut
   }
 
-  property Process hyprctlProc: Process {
-    id: hyprctlProc
-    command: ["hyprctl", "-j", "--batch", "getoption decoration:rounding ; getoption decoration:rounding_power ; getoption general:gaps_out ; getoption animations:enabled"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: root.applyBatchOptionsJson(text)
-    }
-    onExited: {
-      // Deferred: the process still reports running while it signals exit.
-      if (root.refreshPending) {
-        root.refreshPending = false
-        Qt.callLater(root.refresh)
-      }
-    }
-  }
-
-  // A reload is when the animations toggle, a theme or the user's own config
-  // lands, and Hyprland only announces it once the new values are in effect.
-  property Connections hyprlandEvents: Connections {
-    target: Hyprland
-    function onRawEvent(event) {
-      if (event && String(event.name) === "configreloaded") root.refresh()
-    }
-  }
-
   // Resolve the fontconfig alias to a concrete family name. `omarchy font
   // set <name>` rewrites ~/.config/fontconfig/fonts.conf and restarts the
   // shell, but rerun on file change anyway so manual edits propagate too.
@@ -615,33 +511,7 @@ QtObject {
     }
   }
 
-  // Re-poll Hyprland a beat after either input file changes. Hyprland's
-  // auto-reload runs asynchronously when its sourced .lua files change,
-  // so racing it with an immediate hyprctl gives the old value. 200ms is
-  // generous enough for Hyprland to settle without being user-visible.
-  property Timer refreshTimer: Timer {
-    id: refreshTimer
-    interval: 200
-    repeat: false
-    onTriggered: root.refresh()
-  }
-
-  // `omarchy toggle window-gaps` creates/removes this flag file. Hyprland
-  // reloads its config when sourced files change, then hyprctl reflects
-  // the new effective value.
-  property FileView windowNoGapsToggle: FileView {
-    path: Quickshell.env("HOME") + "/.local/state/omarchy/toggles/hypr/window-no-gaps.lua"
-    watchChanges: true
-    preload: false
-    printErrors: false
-    onFileChanged: {
-      reload()
-      refreshTimer.restart()
-    }
-  }
-
   Component.onCompleted: {
-    refresh()
     resolveFontFamily()
   }
 }

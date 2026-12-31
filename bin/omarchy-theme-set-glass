@@ -1,7 +1,0 @@
-#!/bin/bash
-
-# omarchy:summary=Ask terminals and GTK apps for blur behind them while windows are glassy
-# omarchy:args=[theme-dir]
-# omarchy:hidden=true
-
-exec omarchy-theme-core set-glass "$@"

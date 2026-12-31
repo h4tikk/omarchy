@@ -1,5 +1,4 @@
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
@@ -64,12 +63,7 @@ Item {
   // second the color takes, then drops it. So a starting bar goes clear at
   // once, in the theme's text color until its own arrives.
   property bool starting: true
-  // A see-through bar that Hyprland blurs behind (the bar-glassy toggle), so
-  // its theme background stays faintly. A transparent bar wins over it.
   property bool glassy: false
-  // The look the blur behind the bar was last synced for. A background set by
-  // editing shell.json skips the CLI, so the bar syncs Hyprland's blur itself.
-  property string glassSyncedLook: ""
   property int barConfigSerial: 0
   property string position: "top"
   // Resolves through fontconfig at paint time (Style.font.family defaults
@@ -90,17 +84,7 @@ Item {
   // wallpaper-contrast color it replaces, so a screen left clear would show
   // theme text over its wallpaper.
   //
-  // The monitor the console is open on, from Hyprland's activespecial events,
-  // which land the moment it starts to slide. Moving it between screens can
-  // report the open before the close, so a close only counts for its monitor.
-  property string consoleMonitor: ""
-  readonly property bool consoleShown: consoleMonitor !== ""
-
-  function noteSpecial(workspace, monitorName) {
-    if (workspace === "special:qconsole") consoleMonitor = monitorName
-    else if (monitorName === consoleMonitor) consoleMonitor = ""
-  }
-
+  readonly property bool consoleShown: false
   // 0 with the console up, 1 with it down, on the console's own slide timing
   // (qconsole.lua: specialWorkspaceIn speed 3, Out speed 2, easeOutQuint, which
   // Style.easeOut matches). The fill and the text both follow it, with the
@@ -828,15 +812,9 @@ Item {
     onFileChanged: reload()
   }
 
-  // The physical mode Hyprland reports for a screen, as hyprctl monitors does.
-  // Qt's whole-number devicePixelRatio can't rebuild it at a fractional scale.
   function panelModeFor(screen) {
-    var monitor = screen ? Hyprland.monitorFor(screen) : null
-    return monitor ? ({
-      width: monitor.width,
-      height: monitor.height,
-      transform: monitor.lastIpcObject ? monitor.lastIpcObject.transform : 0
-    }) : null
+    if (!screen) return null
+    return { width: Math.round(screen.width * screen.devicePixelRatio), height: Math.round(screen.height * screen.devicePixelRatio), transform: 0 }
   }
 
   // How thick the bar is on a screen. A top bar shorter than a panel's camera
@@ -884,10 +862,6 @@ Item {
     // background, so a glassy one stays glassy until then rather than
     // flashing opaque. Once clear, transparent wins over a stale glassy.
     if (look !== "none") glassy = look === "glassy"
-    if (look !== glassSyncedLook) {
-      glassSyncedLook = look
-      Util.execDetached("omarchy-bar sync-glass")
-    }
 
     // Each widget keeps its key while it stays in the layout, wherever it
     // moves and whatever its settings, so a config write builds just the
@@ -1014,12 +988,8 @@ Item {
     return window && window.screen ? String(window.screen.name || "") : ""
   }
 
-  // The output Hyprland has focused, which is where a keyboard-summoned panel
-  // belongs. Empty until Hyprland reports one, which leaves panel routing on
-  // its per-monitor fallback rather than guessing at an output.
   function focusedScreenName() {
-    var monitor = Hyprland.focusedMonitor
-    return monitor ? String(monitor.name || "") : ""
+    return ToplevelManager.activeToplevel?.screens[0]?.name || ""
   }
 
   // Resolve the live bar-widget instance for a plugin id (e.g. "omarchy.bluetooth").
@@ -1112,10 +1082,8 @@ Item {
     Util.execDetached(command)
   }
 
-  // Steps the bar background from clear to glassy to opaque and around. Through
-  // omarchy-bar, which keeps Hyprland's blur behind a glassy bar in step.
   function cycleBackground() {
-    Util.execDetached("omarchy-bar background cycle")
+    setRequestedTransparency(!requestedTransparent)
   }
 
   function moduleDropAtScene(scenePoint, sourceSlot) {
@@ -1597,7 +1565,7 @@ Item {
   // belong to what is on screen, so they keep to the old wallpaper until the
   // reveal and move to the new one's with it, in one motion. Two wallpapers
   // that both want the mist never see it leave.
-  readonly property bool backgroundCovered: !!shell && !!shell.bootIntro && shell.bootIntro.themeToken !== ""
+  readonly property bool backgroundCovered: false
   onBackgroundCoveredChanged: settleTransparentForeground()
 
   // What an answer is for: the theme's colors, the bar's edge, and the
@@ -1706,6 +1674,7 @@ Item {
       String(root.barSize),
       colorHex(root.themeForeground),
       colorHex(root.themeContrastForeground),
+      "--screen", (Quickshell.screens[0]?.width || 0) + "x" + (Quickshell.screens[0]?.height || 0),
       "--spans",
       sampledSpans
     ]
@@ -1881,24 +1850,6 @@ Item {
     }
   }
 
-  // Refresh the snapshots that decide whether fullscreen covers each bar,
-  // including focus-only scrolling changes and special-workspace toggles.
-  Connections {
-    target: Hyprland
-    function onRawEvent(event) {
-      var name = event ? String(event.name) : ""
-      if (name === "fullscreen" || name === "activewindowv2" || name === "moveworkspacev2") {
-        Hyprland.refreshToplevels()
-        Hyprland.refreshWorkspaces()
-      } else if (name === "activespecial") {
-        var data = String(event.data || "")
-        var comma = data.lastIndexOf(",")
-        root.noteSpecial(data.slice(0, comma), data.slice(comma + 1))
-        Hyprland.refreshMonitors()
-      }
-    }
-  }
-
   Variants {
     model: Quickshell.screens
 
@@ -2043,7 +1994,7 @@ Item {
     // textures — which measures ~150ms against ~20ms to tear down. Parking
     // keeps the surface alive, so showing is only a margin change.
     //
-    // A top bar that can't tell its notch floor yet waits for Hyprland's mode
+    // A top bar that can't tell its notch floor yet waits for the compositor's mode
     // before it maps (see BarModel.cutoutPending), so it maps at its floor
     // instead of growing once the windows are laid out. The wait ends once, for
     // good: when the mode settles it, or after two seconds without one.
@@ -2101,12 +2052,12 @@ Item {
 
     // The surface is the strip and nothing more: a drag that strays off it
     // keeps the pointer because the compositor holds a pressed surface's
-    // pointer focus until release. Omarchy's Hyprland carries that for an
+    // pointer focus until release. the compositor carries that for an
     // empty workspace (held-pointer-without-keyboard-focus.patch); stock
-    // Hyprland drops it there unless something holds keyboard focus.
+    // the compositor drops it there unless something holds keyboard focus.
     //
     // A resize, moving to a side edge or changing thickness, commits the new
-    // size with the last buffer still attached, and Hyprland draws that
+    // size with the last buffer still attached, and the compositor draws that
     // buffer across the new size until a frame at it lands: the strip laid
     // out for its new size, stretched or squeezed into the box. So a resize
     // settles: the strip turns clear, the surface resizes behind a clear
@@ -2129,7 +2080,7 @@ Item {
     // Flipping between horizontal and vertical edges switches which axis is
     // doubly anchored (size 0 in zwlr_layer_surface_v1). Quickshell updates
     // set_size before set_anchor on the GUI thread while the render thread can
-    // still commit a frame on the live surface, which Hyprland rejects with a
+    // still commit a frame on the live surface, which the compositor rejects with a
     // protocol error. Unmapping across the orientation flip destroys the old
     // layer surface so the new one commits its new size and anchors together
     // before rendering resumes.
@@ -2202,7 +2153,7 @@ Item {
       onTriggered: barWindow.follow()
     }
 
-    // Frames stop for a surface Hyprland isn't showing, such as one on an
+    // Frames stop for a surface the compositor isn't showing, such as one on an
     // output that went to sleep mid-settle.
     Timer {
       id: settleWatchdog
@@ -2258,32 +2209,7 @@ Item {
       acceptedButtons: Qt.RightButton
     }
 
-    // Only drop input while fullscreen covers the screen. A special workspace
-    // exposes the bar above the normal workspace beneath it.
-    readonly property bool underFullscreen: {
-      var monitor = Hyprland.monitorFor(screen)
-      var workspace = monitor ? monitor.activeWorkspace : null
-      var ipc = monitor ? monitor.lastIpcObject : null
-      var special = ipc ? ipc.specialWorkspace : null
-      return !!workspace && !!ipc && BarModel.fullscreenOn(Hyprland.toplevels.values,
-        workspace.id, workspace.hasFullscreen, special ? special.name : null,
-        { x: ipc.x, y: ipc.y, width: screen.width, height: screen.height })
-    }
-
-    Connections {
-      target: barWindow.screen
-      function onGeometryChanged() {
-        Hyprland.refreshMonitors()
-        Hyprland.refreshToplevels()
-      }
-    }
-
-    // Under a fullscreen window the strip takes no input: Hyprland 0.56
-    // passes the pointer through a faded top layer only while it holds the
-    // layer below fullscreen, and it lifts every layer on the monitor back
-    // above whenever a window on any other workspace leaves fullscreen, or
-    // the layer remaps. The invisible strip would then take the clicks meant
-    // for the top of the fullscreen window.
+    readonly property bool underFullscreen: ToplevelManager.toplevels.values.some(w => w.activated && w.fullscreen && w.screens.includes(barWindow.screen))
     mask: underFullscreen && !dragActive ? noInputRegion : null
 
     Region {

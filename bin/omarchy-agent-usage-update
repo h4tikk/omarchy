@@ -1,7 +1,0 @@
-#!/bin/bash
-
-# omarchy:summary=Regenerate the AI agent usage data files
-# omarchy:args=[--force] [--limits-only] [--except <agent>] [agent...]
-# omarchy:examples=omarchy agent usage-update | omarchy agent usage-update claude | omarchy agent usage-update --except codex
-
-exec omarchy-agents-core usage update "$@"

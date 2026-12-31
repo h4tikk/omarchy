@@ -616,10 +616,10 @@ function parseCutouts(text) {
 
 // The described panel this screen is, as { panel, scale } where scale turns
 // the panel's physical pixels into logical ones, or null. `mode` is the
-// output's physical mode as Hyprland reports it ({ width, height, transform }).
+// output's physical mode as the compositor reports it ({ width, height, transform }).
 // Qt's devicePixelRatio is a whole number even at a fractional scale, so the
 // logical size times it rebuilds the mode only at whole scales; that stands in
-// just until Hyprland's answer arrives. A mode Hyprland reports that matches no
+// just until the compositor's answer arrives. A mode the compositor reports that matches no
 // panel has no cutout.
 function cutoutPanel(cutouts, screenName, logicalWidth, logicalHeight, devicePixelRatio, mode) {
   var name = String(screenName || "")
@@ -699,7 +699,7 @@ function centerBesideRight(cutouts, position, screenName, logicalWidth, logicalH
     && !(notchSpan(cutouts, position, screenName, logicalWidth, logicalHeight, devicePixelRatio, mode, calibratedWidth) > 0)
 }
 
-// Whether a top bar can't tell its floor yet: Hyprland hasn't reported the
+// Whether a top bar can't tell its floor yet: the compositor hasn't reported the
 // screen's mode, the logical size times Qt's ratio matched no panel (as at a
 // fractional scale), and a described panel's connector matches the screen, so
 // the mode may still bring a cutout. Such a bar waits for the mode before it
@@ -726,31 +726,9 @@ function barSizeFor(sizes, screenName, fallback) {
   return size > 0 ? size : fallback
 }
 
-// Only a real fullscreen window covering the output takes the bar's clicks.
-// Scrolling keeps fullscreen flags on columns outside the viewport.
-function fullscreenOn(toplevels, workspaceId, hasFullscreen, specialWorkspaceName, screen) {
-  if (!specialWorkspaceName && !hasFullscreen) return false
-  var list = toplevels || []
-  for (var i = 0; i < list.length; i++) {
-    var toplevel = list[i]
-    if (!toplevel || !toplevel.workspace) continue
-    if (specialWorkspaceName) {
-      if (toplevel.workspace.name !== specialWorkspaceName) continue
-    } else if (toplevel.workspace.id !== workspaceId) continue
-    var ipc = toplevel.lastIpcObject
-    if (!ipc || (Number(ipc.fullscreen) & 2) === 0 || !ipc.at || !ipc.size) continue
-    // IPC geometry rounds logical pixels at fractional scales.
-    if (ipc.at[0] <= screen.x + 1 && ipc.at[1] <= screen.y + 1
-        && ipc.at[0] + ipc.size[0] >= screen.x + screen.width - 1
-        && ipc.at[1] + ipc.size[1] >= screen.y + screen.height - 1) return true
-  }
-  return false
-}
-
 if (typeof module !== "undefined") {
   module.exports = {
     barSizeFor: barSizeFor,
-    fullscreenOn: fullscreenOn,
     centerBesideRight: centerBesideRight,
     notchSpan: notchSpan,
     notchFit: notchFit,

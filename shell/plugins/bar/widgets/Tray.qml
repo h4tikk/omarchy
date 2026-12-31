@@ -146,11 +146,8 @@ BarWidget {
   function openTrayMenu(item, anchorItem, mouse) {
     if (!item) return
 
-    // Apps that draw their own context menu (Windows apps under Wine) publish
-    // no D-Bus menu, and Quickshell can only show D-Bus menus. Ask the app
-    // for its menu instead.
     if (!item.hasMenu) {
-      Util.execArgv(["omarchy-tray-context-menu", item.id])
+      item.secondaryActivate()
       return
     }
 

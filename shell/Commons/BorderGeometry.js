@@ -201,7 +201,7 @@ function appendArc(path, rx, ry, sweep, point) {
   else path.push("L", point.x, point.y)
 }
 
-// Hyprland's corner boundary is |x/rx|^power + |y/ry|^power = 1.
+// the compositor's corner boundary is |x/rx|^power + |y/ry|^power = 1.
 // Keep chamfers exact and circular corners native; approximate other powers
 // to 0.05 logical pixels, with a bounded subdivision depth.
 function roundingPower(value) {
@@ -209,13 +209,13 @@ function roundingPower(value) {
   return isFinite(n) ? Math.max(1, Math.min(n, 10)) : 2
 }
 
-// Hyprland scales the configured rounding radius to preserve perceived
+// the compositor scales the configured rounding radius to preserve perceived
 // roundness as the corner power changes.
 function effectiveRadius(radius, power) {
   return Math.max(0, Number(radius) || 0) * roundingPower(power) / 2
 }
 
-// Concentric chamfers lose border width along the diagonal. Match Hyprland's
+// Concentric chamfers lose border width along the diagonal. Match the compositor's
 // correction below power 2, per axis for asymmetric borders.
 function chamferCorrection(power) {
   return (Math.sqrt(2) - 1) * Math.max(2 - roundingPower(power), 0)

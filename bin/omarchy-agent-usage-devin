@@ -1,7 +1,0 @@
-#!/bin/bash
-
-# omarchy:summary=Print the Devin usage record as JSON
-# omarchy:args=[--force] [--limits-only]
-# omarchy:hidden=true
-
-exec omarchy-agents-core usage collect devin "$@"

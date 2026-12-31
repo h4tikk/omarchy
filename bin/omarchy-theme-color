@@ -1,7 +1,0 @@
-#!/bin/bash
-
-# omarchy:summary=Resolve semantic colors from an Omarchy theme colors.toml
-# omarchy:args=[--file <colors.toml>] (--all | --raw | <key> [fallback])
-# omarchy:hidden=true
-
-exec omarchy-theme-core color "$@"

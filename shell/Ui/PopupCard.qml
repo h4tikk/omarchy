@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import qs.Commons
 import qs.Commons as Commons
 
@@ -21,7 +20,7 @@ PopupWindow {
   property bool centerOnBar: false
   // Hangs from where its anchor starts, as a menu does, rather than its middle.
   property bool alignStart: false
-  // "click" — uses HyprlandFocusGrab so clicking outside dismisses the popup.
+  // Click popups close when their native popup surface closes.
   // "hover" — passive overlay; the owning widget controls open via hover.
   property string triggerMode: "click"
 
@@ -85,15 +84,8 @@ PopupWindow {
     else if (bar.activePopout === coordinatorKey) bar.releasePopout(coordinatorKey)
   }
 
-  // Outside-click dismissal via Hyprland's focus grab. While `active`, input
-  // is routed only to the listed windows; clicking anywhere else clears the
-  // grab and we close the popup. Skipped for hover-mode popups so the cursor
-  // can move freely between the trigger and the popup.
-  HyprlandFocusGrab {
-    active: root.open && root.triggerMode === "click" && (!root.anchorWindow || root.anchorWindow.visible)
-    windows: root.anchorWindow ? [root, root.anchorWindow] : [root]
-    onCleared: root.close()
-  }
+  grabFocus: triggerMode === "click"
+  onClosed: root.close()
 
   anchor {
     window: anchorItem ? anchorItem.QsWindow.window : null

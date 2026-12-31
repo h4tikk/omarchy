@@ -8,10 +8,11 @@ BarWidget {
   required property var host
   readonly property string output: root.QsWindow.window?.screen?.name || ""
   readonly property var spaces: host.workspaces.filter(w => w.output === output)
-  implicitWidth: grid.implicitWidth
-  implicitHeight: grid.implicitHeight
+  implicitWidth: root.vertical? barSize : grid.implicitWidth
+  implicitHeight: root.vertical? grid.implicitHeight : barSize
   Grid {
     id: grid
+    anchors.centerIn: parent
     columns: root.vertical ? 1 : Math.max(1, root.spaces.length)
     Repeater {
       model: root.spaces

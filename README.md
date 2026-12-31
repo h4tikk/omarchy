@@ -1,22 +1,63 @@
 # Omarchy Panel
 
-Standalone Wayland panel extracted from Omarchy (quattro, 79f3a4a). Requires Quickshell and a Wayland compositor with layer-shell. The active window title and window picker depend on foreign-toplevel support. The tray uses StatusNotifierItem.
+A standalone Quickshell panel for Wayland with a separate application launcher, panel settings and an optional greetd greeter. Derived from Omarchy at 79f3a4a.
 
-## NixOS
+## Run
 
-Add the package to your existing NixOS configuration using the local checkout path.
+Build with `nix-build` using a local nixpkgs, then run `./result/bin/omarchy-panel` inside a Wayland session with layer-shell. Start the panel once from the session. A second panel or notification daemon can compete for screen space or the notifications bus name.
+
+| Command | Action |
+| --- | --- |
+| `omarchy-launcher` | Toggle installed applications only. Search by name, ID, generic name or keywords. Use arrows, Enter or a click. Escape closes it. |
+| `omarchy-settings` | Edit the palette, edge, size, transparency, widget placement and wallpaper |
+| `omarchy-panel-ctl toggle control` | Open audio, media, network and system controls |
+| `omarchy-panel-ctl toggle clock` | Calendar and optional weather |
+| `omarchy-panel-ctl toggle notifications` | Recent notifications and do-not-disturb |
+| `omarchy-panel-ctl toggle power` | Power actions, each requiring a second click |
+| `omarchy-panel-ctl close` | Close the current panel window |
+
+Commands use the running panel's IPC endpoint. Use executables from the same package build as the running panel. For Umbriel an example shortcut in the existing bindings section is `"Mod+Space" = { action = "spawn omarchy-launcher", repeat = false }`.
+
+The launcher uses Quickshell DesktopEntries. It does not interpret typed shell commands. Application history stores up to 30 desktop IDs. The title picker requires foreign-toplevel support. Right or middle click on the title closes that window. Workspaces and the keyboard layout appear on Umbriel where the compositor exposes them via its event stream.
+
+## Settings
+
+Edit [default/settings.json](default/settings.json) for the initial layout. In the settings window, start, center and end are relative to the panel edge. Drag widgets to reorder. Settings persist in `$XDG_STATE_HOME/omarchy-panel/state.json` (normally `~/.local/state/omarchy-panel/state.json`). Resetting the panel restores the configured theme and bar without clearing the wallpaper or history.
+
+The settings UI is in [shell/settings/PanelSettings.qml](shell/settings/PanelSettings.qml). The palette applies to the panel and its own windows. Wallpaper selection draws a background layer on all outputs. It does not edit GTK, Qt, terminal, compositor or other desktop configuration. Leave wallpaper empty when another shell manages the background.
+
+Import [nix/panel.nix](nix/panel.nix) in a NixOS configuration. The module installs commands without adding an autostart entry.
 
 ```nix
-environment.systemPackages = [
-  (import /path/to/omarchy-panel { inherit pkgs; })
-];
+programs.omarchy-panel = {
+  enable = true;
+  settings = {
+    theme = "Forest";
+    wallpaperDir = "~/Pictures/Wallpapers";
+    bar.height = 34;
+    notifications = false;
+  };
+};
 ```
 
-Run `omarchy-panel` inside a Wayland session. Autostart is left to the session. Running a second panel may reserve screen space twice.
+[default/themes.json](default/themes.json) contains the built-in palettes. Add a named palette through `programs.omarchy-panel.themes` with six-digit hex values for `background`, `foreground` and `accent`. Saved UI choices override defaults. Settings supplied through Nix are public store data.
+
+PipeWire, UPower, BlueZ, NetworkManager, MPRIS and a hardware backlight enable their respective controls. The network controls list known wireless networks and NetworkManager VPN/WireGuard profiles. The VPN label is based on interface names. Resource readings are snapshots, including NVIDIA utilization when nvidia-smi is present. Weather is disabled by default. Setting `weatherLocation` sends that location to wttr.in when opening the calendar. Notification history holds up to 50 text entries in memory only.
+
+## Greeter
+
+[greeter/](greeter/) builds separately with `nix-build greeter`. Running `omarchy-greeter` without greetd shows a read-only preview. The [NixOS module](nix/greeter.nix) is optional. It starts the greeter under Cage and requires an explicit session command. Use it only when switching to greetd as the display manager.
+
+```nix
+services.omarchy-greeter = {
+  enable = true;
+  session = [ "/run/current-system/sw/bin/umbriel" ];
+  theme = "Ink";
+};
+```
+
+The greeter shares the built-in palette definitions. It takes its own optional public wallpaper and theme from Nix and never reads a user's private preferences. Authentication is delegated to greetd. The chosen session executable must exist on the target system.
 
 ## Development
 
-- Edit the layout and clock in `shell/shell.qml`.
-- The original panel implementation lives in `shell/plugins/bar/Bar.qml`.
-- Run `node test.cjs` to test layout and tray logic.
-- Build with `nix-build -I nixpkgs=/path/to/nixpkgs`.
+Run `node test.cjs` for layout, search and tray logic. The entry point is [shell/shell.qml](shell/shell.qml). [Launcher.qml](shell/Launcher.qml) contains only application search and selection. [Dashboard.qml](shell/Dashboard.qml) hosts the other pages.

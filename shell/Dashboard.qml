@@ -1,0 +1,304 @@
+import QtQuick
+import QtQuick.Controls.Basic as Controls
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import Quickshell.Networking
+import Quickshell.Bluetooth
+import Quickshell.Services.Pipewire
+import qs.Commons as C
+import "settings"
+
+PanelWindow {
+  id: win
+  required property var host
+  screen: host.target
+  anchors { top: true; bottom: true; left: true; right: true }
+  exclusionMode: ExclusionMode.Ignore
+  WlrLayershell.layer: WlrLayer.Overlay
+  WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+  WlrLayershell.namespace: "omarchy-dashboard"
+  color: "#60000000"
+  readonly property string page: host.page
+  property string pending: ""
+  readonly property var titles: ({launcher:"Приложения", control:"Управление", power:"Питание", notifications:"Уведомления", clock:"Календарь", settings:"Панель и обои"})
+  onPageChanged: pending = ""
+  function closePanel() { host.page = "" }
+  Shortcut { sequence: "Escape"; onActivated: win.closePanel() }
+  MouseArea { anchors.fill: parent; onClicked: win.closePanel() }
+  Component { id: appsPage; Launcher { host: win.host } }
+  Component { id: appearance; PanelSettings { host: win.host } }
+  component Label: Text {
+    color: C.Color.foreground
+    font.pixelSize: 15
+    textFormat: Text.PlainText
+    elide: Text.ElideRight
+    verticalAlignment: Text.AlignVCenter
+  }
+  component Action: Controls.Button {
+    id: action
+    property bool selected: false
+    implicitHeight: 40
+    leftPadding: 14
+    rightPadding: 14
+    hoverEnabled: true
+    contentItem: Label {
+      text: action.text
+      horizontalAlignment: Text.AlignHCenter
+      color: action.selected || action.hovered ? C.Color.background : C.Color.foreground
+    }
+    background: Rectangle {
+      color: action.selected || action.hovered ? C.Color.accent : Qt.alpha(C.Color.foreground, 0.09)
+      radius: 10
+      border.color: action.visualFocus ? C.Color.accent : "transparent"
+    }
+  }
+  Rectangle {
+    id: card
+    anchors.centerIn: parent
+    width: Math.min(win.width - 32, win.page === "settings" ? 760 : 530)
+    height: Math.min(win.height - 44, win.page === "power" ? 290 : 570)
+    radius: 20
+    color: C.Color.background
+    border.color: Qt.alpha(C.Color.foreground, 0.15)
+    MouseArea { anchors.fill: parent }
+    ColumnLayout {
+      anchors.fill: parent
+      anchors.margins: 22
+      spacing: 15
+      RowLayout {
+        Label { text: win.titles[win.page] || ""; font.pixelSize: 23; font.bold: true; Layout.fillWidth: true }
+        Action { text: "×"; onClicked: win.closePanel() }
+      }
+      Loader {
+        Layout.fillHeight: true
+        Layout.fillWidth: true
+        sourceComponent: {
+          switch (win.page) {
+          case "launcher": return appsPage
+          case "power": return power
+          case "clock": return calendar
+          case "settings": return appearance
+          case "notifications": return notifications
+          default: return control
+          }
+        }
+      }
+    }
+  }
+
+  Component {
+    id: control
+    Flickable {
+      clip: true
+      contentHeight: controls.implicitHeight
+      ColumnLayout {
+        id: controls
+        width: parent.width
+        spacing: 12
+        RowLayout {
+          Action { text: "Панель и обои"; onClicked: host.page = "settings" }
+          Action { text: "Календарь"; onClicked: host.page = "clock" }
+          Action { text: "Питание"; onClicked: host.page = "power" }
+        }
+        RowLayout {
+          visible: !!host.sink?.audio
+          Action { text: host.volumeLabel; onClicked: host.sink.audio.muted = !host.sink.audio.muted }
+          Controls.Slider {
+            Layout.fillWidth: true
+            value: host.sink?.audio?.volume || 0
+            onMoved: host.sink.audio.volume = value
+          }
+          Action {
+            visible: !!host.mic?.audio
+            text: host.mic?.audio?.muted ? "Микр. выкл." : "Микр. вкл."
+            onClicked: host.mic.audio.muted = !host.mic.audio.muted
+          }
+        }
+        Repeater {
+          model: Pipewire.nodes.values.filter(n => n.audio && !n.isStream && n.isSink)
+          Action {
+            required property var modelData
+            Layout.fillWidth: true
+            text: modelData.description || modelData.name
+            selected: host.sink === modelData
+            onClicked: Pipewire.preferredDefaultAudioSink = modelData
+          }
+        }
+        RowLayout {
+          visible: !!host.player
+          Action { text: "‹"; onClicked: host.player.previous() }
+          Action { Layout.fillWidth: true; text: host.player?.trackTitle || "Пауза"; onClicked: host.player.togglePlaying() }
+          Action { text: "›"; onClicked: host.player.next() }
+        }
+        RowLayout {
+          visible: light.value >= 0
+          Label { text: "Яркость" }
+          Controls.Slider {
+            Layout.fillWidth: true
+            value: light.value / 100
+            onPressedChanged: if (!pressed && light.value >= 0) {
+              const percent = Math.max(1, Math.round(value * 100)) + "%"
+              changeLight.command = ["brightnessctl", "-c", "backlight", "set", percent]
+              changeLight.running = true
+            }
+          }
+        }
+        Process {
+          id: light
+          property int value: -1
+          command: ["brightnessctl", "-c", "backlight", "-m"]
+          running: true
+          stdout: StdioCollector {
+            onStreamFinished: {
+              const level = parseInt(text.split(",")[3])
+              if (Number.isFinite(level)) light.value = level
+            }
+          }
+        }
+        Process {
+          id: changeLight
+          onExited: code => {
+            host.message(code === 0 ? "Яркость  " + command[4] : "Не удалось изменить яркость")
+            light.running = true
+          }
+        }
+        Label { text: "Сеть   " + host.links.map(d => d.name).join("   "); Layout.fillWidth: true }
+        RowLayout {
+          Action { text: "Wi-Fi"; selected: Networking.wifiEnabled; onClicked: Networking.wifiEnabled = !Networking.wifiEnabled }
+          Action {
+            visible: !!Bluetooth.defaultAdapter
+            text: "Bluetooth"
+            selected: !!Bluetooth.defaultAdapter?.enabled
+            onClicked: Bluetooth.defaultAdapter.enabled = !Bluetooth.defaultAdapter.enabled
+          }
+        }
+        Repeater {
+          model: Bluetooth.devices.values.filter(d => d.paired)
+          Action {
+            required property var modelData
+            text: modelData.name
+            selected: modelData.connected
+            onClicked: modelData.connected ? modelData.disconnect() : modelData.connect()
+          }
+        }
+        Repeater {
+          model: Networking.devices.values.reduce((out, d) => out.concat(d.networks.values.filter(n => n.known && n.name && d.name.startsWith("wl"))), [])
+          Action {
+            required property var modelData
+            Layout.fillWidth: true
+            text: modelData.name
+            selected: modelData.connected
+            onClicked: modelData.connected ? modelData.disconnect() : modelData.connect()
+          }
+        }
+        Process {
+          id: profiles
+          property var vpn: []
+          running: true
+          command: ["nmcli", "-t", "-f", "UUID,TYPE,DEVICE,NAME", "connection", "show"]
+          stdout: StdioCollector {
+            onStreamFinished: profiles.vpn = text.trim().split("\n").map(line => line.split(":")).filter(row => ["vpn", "wireguard"].includes(row[1]))
+          }
+        }
+        Process {
+          id: switchVpn
+          onExited: code => {
+            if (code !== 0) host.message("Не удалось переключить VPN")
+            profiles.running = true
+          }
+        }
+        Repeater {
+          model: profiles.vpn
+          Action {
+            required property var modelData
+            text: "VPN · " + modelData.slice(3).join(":")
+            selected: !!modelData[2]
+            enabled: !switchVpn.running
+            onClicked: {
+              switchVpn.command = ["nmcli", "connection", selected ? "down" : "up", "uuid", modelData[0]]
+              switchVpn.running = true
+            }
+          }
+        }
+        Label { id: stats; Layout.fillWidth: true; text: "Система"; wrapMode: Text.Wrap }
+        Process {
+          id: resources
+          running: true
+          command: ["bash", "-c", "read -r _ u n s i rest </proc/stat; sleep 0.3; read -r _ a b c d rest </proc/stat; cpu=$((a+b+c-u-n-s)); echo CPU $((100*cpu/(cpu+d-i+1)))%; free -h | awk 'NR==2 {print \"RAM \" $3 \" / \" $2}'; if command -v nvidia-smi >/dev/null; then nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader | sed 's/^/GPU /'; fi"]
+          stdout: StdioCollector { onStreamFinished: stats.text = text.trim().split("\n").join("    ·    ") }
+        }
+        Action { text: "Обновить показатели"; onClicked: resources.running = true }
+      }
+    }
+  }
+  Component {
+    id: notifications
+    ColumnLayout {
+      RowLayout {
+        Action { text: "Не беспокоить"; selected: !!host.config.quiet; onClicked: host.save({ quiet: !selected }) }
+        Action { text: "Очистить"; onClicked: { host.history = []; host.toast = "" } }
+      }
+      ListView {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        clip: true
+        spacing: 14
+        model: host.history
+        Label { visible: !parent.count; anchors.centerIn: parent; text: "Нет уведомлений" }
+        delegate: Label { required property string modelData; width: ListView.view.width; text: modelData; wrapMode: Text.Wrap }
+      }
+    }
+  }
+  Component {
+    id: calendar
+    ColumnLayout {
+      Label { text: Qt.formatDate(new Date(), "MMMM yyyy"); color: C.Color.accent; font.pixelSize: 20 }
+      Controls.DayOfWeekRow {
+        Layout.fillWidth: true
+        delegate: Label { required property var model; text: model.shortName; horizontalAlignment: Text.AlignHCenter }
+      }
+      Controls.MonthGrid {
+        Layout.fillHeight: true
+        Layout.fillWidth: true
+        delegate: Label {
+          required property var model
+          text: model.day
+          horizontalAlignment: Text.AlignHCenter
+          color: model.today ? C.Color.accent : C.Color.foreground
+          opacity: model.month === new Date().getMonth() ? 1 : 0.3
+          font.bold: model.today
+        }
+      }
+      Label { id: weather; visible: !!text; Layout.fillWidth: true }
+      Process {
+        running: !!host.config.weatherLocation
+        command: ["curl", "-fsS", "--max-time", "6", "https://wttr.in/" + encodeURIComponent(host.config.weatherLocation) + "?format=3"]
+        stdout: StdioCollector { onStreamFinished: weather.text = text.trim() || "Погода недоступна" }
+      }
+    }
+  }
+  Component {
+    id: power
+    ColumnLayout {
+      spacing: 8
+      Repeater {
+        model: ["Сон", "Перезагрузка", "Выключение", "Выйти из сеанса"]
+        Action {
+          required property int index
+          required property string modelData
+          Layout.fillWidth: true
+          text: win.pending === modelData ? "Подтвердить · " + modelData : modelData
+          selected: win.pending === modelData
+          visible: index !== 3 || !!Quickshell.env("XDG_SESSION_ID")
+          onClicked: {
+            if (win.pending !== modelData) { win.pending = modelData; return }
+            Quickshell.execDetached(index === 3 ? ["loginctl", "terminate-session", Quickshell.env("XDG_SESSION_ID")] : ["systemctl", ["suspend", "reboot", "poweroff"][index]])
+            win.closePanel()
+          }
+        }
+      }
+    }
+  }
+}

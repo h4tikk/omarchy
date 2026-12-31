@@ -4,19 +4,6 @@ import qs.Commons as Commons
 import Quickshell
 import Quickshell.Io
 
-// Shared structural style tokens for the shell. Color is the palette
-// singleton; Style holds everything else themes can influence — corner
-// rounding, gap to screen edges, state affordances, spacing, typography
-// scale, and bar dimensions.
-// Typography, spacing, and bar size come from theme/shell.toml.
-// `[font] base-size` is the rem root; every `Style.font.<token>` derives
-// from it via the scale multipliers below unless the theme pins that
-// specific token. `[spacing] scale` multiplies shared margins, gaps,
-// padding, controls, and panel dimensions while preserving each component's
-// proportions; by default it also tracks `base-size`. `[bar]
-// size-horizontal` / `size-vertical` set the cross-axis dimension for
-// top/bottom and left/right bars at the default 12px font size; by default
-// those dimensions scale with `base-size` so larger fonts don't clip.
 QtObject {
   id: root
 
@@ -265,12 +252,6 @@ QtObject {
     return space(14) + Math.max(0, heroIconSlot - iconWidth)
   }
 
-  // ---------------------------------------------------------- typography
-  //
-  // `fontFamily` defaults to "monospace" so the bar and every qs.Ui
-  // component follows the fontconfig alias `omarchy-font-set` writes.
-  // Themes can override per-token via [font] in shell.toml. `family` there
-  // sets the shell's own lettering, and leaves the terminal's font alone.
   property string fontFamily: "monospace"
 
   // Fonts a theme brings in its fonts folder: `file` in [font], which `family`
@@ -278,20 +259,13 @@ QtObject {
   property FontLoader themeFont: FontLoader {}
   property FontLoader themeIcons: FontLoader {}
 
-  // omarchy-theme-set names the folder. Only a file in it is loaded.
   function themeFontUrl(folder, file) {
     if (!/^fonts-[0-9a-f]+$/.test(String(folder)) || !/^[^\/]+\.(ttf|otf|ttc)$/i.test(String(file))) return ""
     return "file://" + Quickshell.env("HOME") + "/.local/state/omarchy/theme-fonts/" + folder + "/" + encodeURIComponent(file)
   }
 
-  // The concrete family `monospace` resolves to right now, e.g.
-  // "JetBrainsMono Nerd Font". Bind `font.family` to `fontFamily` (so the
-  // alias path keeps working when the user runs `omarchy font set`), but
-  // read `resolvedFontFamily` when you want to *display* what's drawing.
   property string resolvedFontFamily: "monospace"
 
-  // The only sanity floor is 1px. Themes and users can make this as large
-  // as they like; if the shell gets ridiculous, that's their call.
   property int fontBaseSize: 12
 
   property var fontOverrides: ({})
@@ -325,10 +299,6 @@ QtObject {
     return fallback
   }
 
-  // The menu, polkit, emojis, and clipboard surfaces honor an
-  // OMARCHY_MENU_FONT override for users who want a different family on the
-  // summoned popups than on the bar. Resolved once at startup; an empty env
-  // value falls back to the shared fontconfig alias.
   readonly property string menuFontFamily: {
     var override = Quickshell.env("OMARCHY_MENU_FONT")
     return (override && override.length > 0) ? override : fontFamily
@@ -471,9 +441,6 @@ QtObject {
     styleOverrides = styleOut
   }
 
-  // Resolve the fontconfig alias to a concrete family name. `omarchy font
-  // set <name>` rewrites ~/.config/fontconfig/fonts.conf and restarts the
-  // shell, but rerun on file change anyway so manual edits propagate too.
   function resolveFontFamily() {
     if (fcMatchProc.running) {
       fontResolvePending = true

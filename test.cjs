@@ -355,3 +355,22 @@ assertEqual(
   '/home/dhh/.config/omarchy/bar/modules/local.weather.qml',
   'bar builds default custom module paths'
 )
+
+const config = require('./shell/Config.js')
+const defaults = require('./default/settings.json')
+const layout = config.normalize(defaults).layout
+assertEqual(layout.left[0].id, 'omarchy.launcher', 'launcher is available on an empty desktop')
+const trayEntry = layout.right.find(w => w.id === 'omarchy.tray')
+trayEntry.pinned = ['test-app']
+config.place(layout, 'omarchy.tray', 'center')
+assertEqual(layout.right.includes(trayEntry), false, 'moving a widget removes its old slot')
+assertDeepEqual(layout.center.at(-1).pinned, ['test-app'], 'moving the tray keeps pinned apps')
+const entries = [
+  { id: 'hidden', name: 'Editor', noDisplay: true },
+  { id: 'text', name: 'Text editor', keywords: ['программирование'] },
+  { id: 'code', name: 'Editor Pro' }
+]
+assertDeepEqual(config.rank(entries, 'editor', ['text']).map(e => e.id), ['code','text'], 'prefix matches win and hidden apps stay hidden')
+assertEqual(config.rank(entries, 'ПРОГ text', [])[0].id, 'text', 'search combines keywords and localized text')
+assertDeepEqual(config.rank(entries, 'shutdown', []), [], 'search does not insert system commands')
+assertDeepEqual(config.remember(['text','code'], 'code'), ['code','text'], 'history moves an app to the front without duplicates')

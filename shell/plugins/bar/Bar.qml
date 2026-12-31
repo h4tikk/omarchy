@@ -13,23 +13,12 @@ import "BarModel.js" as BarModel
 Item {
   id: root
 
-  // The omarchy-shell host injects omarchyPath from OMARCHY_PATH.
   property string omarchyPath: Quickshell.env("OMARCHY_PATH")
   // Injected by the host shell so bar slots can resolve enabled widgets.
   property var barWidgetRegistry: fallbackBarWidgetRegistry
-  // Read-only registry view for third-party full bars; the built-in bar does
-  // not otherwise need it, but declaring it keeps clone construction atomic.
   property var pluginRegistry: null
-  // Injected by the host shell every time shell.json is reloaded. Holds the
-  // `bar:` subtree: position, background, layout. The host owns file IO;
-  // the bar just renders whatever it's handed. The bar font follows the
-  // OS-level fontconfig monospace binding — it is not stored in shell.json.
   property var barConfig: ({})
-  // Injected by the host shell. Used for shell-wide actions such as opening
-  // settings and persisting inline widget state.
   property var shell: null
-  // Manifest for the active bar option. Present for custom bars and useful for
-  // diagnostics; the built-in bar does not otherwise need it.
   property var manifest: null
   QtObject {
     id: fallbackBarWidgetRegistry
@@ -66,30 +55,13 @@ Item {
   property bool glassy: false
   property int barConfigSerial: 0
   property string position: "top"
-  // Resolves through fontconfig at paint time (Style.font.family defaults
-  // to "monospace"), so changing the system font (via `omarchy-font-set`)
-  // updates the bar without a reload.
   property string fontFamily: Style.font.family
-  // Bound to the central Color singleton so the bar tracks shell.toml's
-  // [bar] section. Property names kept for the rest of this file's bindings.
   property color themeForeground: Commons.Color.bar.text
   property color themeContrastForeground: Commons.Color.background
   property color transparentForeground: Commons.Color.bar.text
   // The text of the panels the bar opens. What sits on the bar is barForeground.
   property color foreground: Commons.Color.popups.text
-  // While the Quake console is down, a clear or glassy bar fills in with the
-  // theme background so it reads as the top of the console panel rather than a
-  // strip of dimmed wallpaper, and its text goes back to the theme color. Every
-  // screen's bar fills: the text color is one for the whole bar, like the
-  // wallpaper-contrast color it replaces, so a screen left clear would show
-  // theme text over its wallpaper.
-  //
   readonly property bool consoleShown: false
-  // 0 with the console up, 1 with it down, on the console's own slide timing
-  // (qconsole.lua: specialWorkspaceIn speed 3, Out speed 2, easeOutQuint, which
-  // Style.easeOut matches). The fill and the text both follow it, with the
-  // bar's and every label's own color fades held off meanwhile: stacked, those
-  // chase each other and leave text trailing well behind the icons.
   property real consoleBlend: consoleShown ? 1 : 0
   Behavior on consoleBlend {
     NumberAnimation {
@@ -99,8 +71,6 @@ Item {
       easing.bezierCurve: Style.easeOut
     }
   }
-  // A binding, so it is already true when the console flips, before any color
-  // moves.
   readonly property bool consoleFading: consoleBlendAnimation.running || consoleBlend !== (consoleShown ? 1 : 0)
 
   // Alpha is mixed too, so translucent theme text stays translucent.
@@ -1083,7 +1053,7 @@ Item {
   }
 
   function cycleBackground() {
-    setRequestedTransparency(!requestedTransparent)
+    if (shell) shell.mutateShellConfig(config => { config.bar.background = requestedTransparent ? "opaque" : "none" })
   }
 
   function moduleDropAtScene(scenePoint, sourceSlot) {
@@ -1559,34 +1529,20 @@ Item {
 
   property bool transparentForegroundRefreshPending: false
 
-  // A theme or background switch holds a still of the outgoing wallpaper over
-  // the desktop while the new one loads underneath, then reveals it, on its
-  // first intro frame where it has an intro. The bar's text color and mist
-  // belong to what is on screen, so they keep to the old wallpaper until the
-  // reveal and move to the new one's with it, in one motion. Two wallpapers
-  // that both want the mist never see it leave.
   readonly property bool backgroundCovered: false
   onBackgroundCoveredChanged: settleTransparentForeground()
 
-  // What an answer is for: the theme's colors, the bar's edge, and the
-  // wallpaper, counted by its changes. An answer is used only while all of
-  // it still stands (settleTransparentForeground). Widgets that shift while
-  // it is worked out do not void it: it is used, and refined by asking again
-  // (widgetSpansTimer), so a widget that never rests cannot hold the bar up.
-  property int wallpaperSerial: 0
+  // Reject stale samples when the palette, edge, thickness or wallpaper changes.
+  readonly property string wallpaper: shell?.wallpaper ?? ""
+  onWallpaperChanged: scheduleTransparentForegroundRefresh()
   function sampleKey() {
-    return [colorHex(themeForeground), colorHex(themeContrastForeground), position, wallpaperSerial].join(" ")
+    return [colorHex(themeForeground), colorHex(themeContrastForeground), position, barSize, wallpaper].join(" ")
   }
   // The key and widget stretches last asked with, and the answer once in.
   property string sampledKey: ""
   property string sampledSpans: ""
   property string sampledAnswer: ""
 
-  // Uses the answer in hand once the wallpaper it is for is on screen, or
-  // asks again where it has been overtaken. A background change keeps the
-  // theme, so the answer worked out under the cover is ready the moment the
-  // reveal starts. A theme change brings new colors at the reveal, and asks
-  // then.
   function settleTransparentForeground() {
     if (backgroundCovered || !requestedTransparent) return
     if (sampledKey !== sampleKey()) refreshTransparentForeground()
@@ -1674,6 +1630,7 @@ Item {
       String(root.barSize),
       colorHex(root.themeForeground),
       colorHex(root.themeContrastForeground),
+      "--background", root.wallpaper,
       "--screen", (Quickshell.screens[0]?.width || 0) + "x" + (Quickshell.screens[0]?.height || 0),
       "--spans",
       sampledSpans
@@ -1739,14 +1696,12 @@ Item {
     if (!animateForeground) root.restoreForegroundAnimation()
   }
 
-  // FileView also fires for any change in its path's parent directory, so watch
-  // a path inside current/: every plugin writes to ~/.local/state/omarchy.
   FileView {
-    path: root.stateHome + "/omarchy/current/theme"
+    path: root.wallpaper
+    preload: false
     watchChanges: true
     printErrors: false
     onFileChanged: {
-      root.wallpaperSerial += 1
       root.scheduleTransparentForegroundRefresh()
     }
   }
@@ -1819,9 +1774,6 @@ Item {
     onTriggered: if (!root.targetTooltipHovered(root.tooltipTarget)) root.hideTooltip(root.tooltipTarget)
   }
 
-  // Presence of the `bar-off` flag = bar hidden. Watching the parent toggles
-  // directory because FileView can't observe a file that doesn't exist yet,
-  // and the flag is created/removed by `omarchy-toggle-bar`.
   Process {
     id: barHiddenProbe
     running: true
@@ -1835,10 +1787,6 @@ Item {
     onFileChanged: barHiddenProbe.running = true
   }
 
-  // The directory watch can permanently stop delivering events after flag
-  // changes land in quick succession, stranding the bar off screen until the
-  // shell restarts. `omarchy-toggle-bar` nudges this after flipping the flag
-  // so the probe re-reads it even when the watch has gone quiet.
   ShellIpc {
     target: "omarchy.bar"
 
@@ -2237,9 +2185,6 @@ Item {
         texture: solid ? Border.texture("bar") : null
       }
 
-      // Fills a clear or glassy bar with the theme background while the Quake
-      // console is down, along the same blend as the text (consoleBlend), so
-      // the bar settles as the panel lands and clears as it retracts.
       Rectangle {
         anchors.fill: parent
         color: root.background

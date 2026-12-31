@@ -1,0 +1,17 @@
+{
+  "theme": "Ink",
+  "wallpaper": "",
+  "wallpaperDir": "~/Pictures/Wallpapers",
+  "notifications": true,
+  "weatherLocation": "",
+  "bar": {
+    "position": "top",
+    "height": 32,
+    "background": "opaque",
+    "layout": {
+      "left": ["launcher", "workspaces", "active-window"],
+      "center": ["clock"],
+      "right": ["media", "tray", "keyboard", "audio", "network", "battery", "notifications", "control", "power"]
+    }
+  }
+}

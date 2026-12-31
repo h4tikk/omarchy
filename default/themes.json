@@ -1,0 +1,6 @@
+{
+  "Ink": { "background": "#161923", "foreground": "#e6e9f4", "accent": "#b6a2ff" },
+  "Forest": { "background": "#182420", "foreground": "#e2eee3", "accent": "#94ddb6" },
+  "Paper": { "background": "#f4efe5", "foreground": "#252b34", "accent": "#924630" },
+  "Midnight": { "background": "#0d1828", "foreground": "#daebff", "accent": "#75caff" }
+}

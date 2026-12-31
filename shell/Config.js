@@ -1,3 +1,16 @@
+function distroIcon(release) {
+  function field(key) {
+    const line = release.split("\n").find(row => row.startsWith(key + "="))
+    return line ? line.slice(key.length + 1).trim().replace(/^["']|["']$/g, "") : ""
+  }
+  for (const id of [field("ID"), ...field("ID_LIKE").split(/\s+/)]) {
+    if (id === "nixos") return "\uf313"
+    if (id === "arch") return "\uf303"
+    if (id === "void") return "\uf32e"
+  }
+  return "◈"
+}
+
 function normalize(settings) {
   const bar = settings.bar
   const layout = {}
@@ -36,4 +49,4 @@ function place(layout, id, section) {
   if (section) layout[section].push(selected)
 }
 
-if (typeof module !== "undefined") module.exports = { normalize, rank, remember, place }
+if (typeof module !== "undefined") module.exports = { distroIcon, normalize, rank, remember, place }

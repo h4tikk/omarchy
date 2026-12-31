@@ -17,6 +17,13 @@ ShellRoot {
   readonly property string home: Quickshell.env("HOME")
   readonly property string data: Quickshell.env("OMARCHY_PATH") + "/default/"
   readonly property string configPath: Quickshell.env("PANEL_SETTINGS") || data + "settings.json"
+  property string distroIcon: "◈"
+  FontLoader { id: symbols; source: root.data + "symbols.ttf" }
+  FileView {
+    path: "/etc/os-release"
+    onLoaded: root.distroIcon = Config.distroIcon(text())
+    onLoadFailed: if (path === "/etc/os-release") path = "/usr/lib/os-release"
+  }
   property var defaults: null
   property var themes: null
   property var saved: null
@@ -164,7 +171,7 @@ ShellRoot {
       readonly property string key: moduleName.slice(8)
       readonly property string label: {
         switch (key) {
-        case "launcher": return "◈  Приложения"
+        case "launcher": return item.vertical ? " " : "Приложения"
         case "clock": return Qt.formatDateTime(clock.date, vertical ? "HH\nmm" : "ddd  d MMM   HH:mm")
         case "keyboard": return root.keyboard
         case "media": return root.player ? (root.player.isPlaying ? "Ⅱ " : "▶ ") + (root.player.trackTitle || "").slice(0, 20) : ""
@@ -178,17 +185,31 @@ ShellRoot {
         }
       }
       visible: label !== ""
-      implicitWidth: visible ? text.implicitWidth + 16 : 0
-      implicitHeight: visible ? text.implicitHeight + 8 : 0
-      Text {
-        id: text
+      implicitWidth: visible ? content.implicitWidth + (vertical && key === "launcher" ? 8 : 16) : 0
+      implicitHeight: visible ? content.implicitHeight + 8 : 0
+      Row {
+        id: content
         anchors.centerIn: parent
-        color: !item.bar?.transparent && (mouse.containsMouse || item.key === "launcher")
-          ? C.Color.accent : (item.bar?.barForeground ?? C.Color.foreground)
-        font.pixelSize: 14
-        font.family: C.Style.font.family
-        text: item.vertical && item.key !== "clock" ? item.label.slice(0, 2) : item.label
-        textFormat: Text.PlainText
+        spacing: 7
+        Text {
+          visible: item.key === "launcher"
+          anchors.verticalCenter: parent.verticalCenter
+          color: text.color
+          font.family: symbols.name || C.Style.font.family
+          font.pixelSize: 17
+          text: root.distroIcon
+        }
+        Text {
+          id: text
+          anchors.verticalCenter: parent.verticalCenter
+          visible: item.key !== "launcher" || !item.vertical
+          color: !item.bar?.transparent && (mouse.containsMouse || item.key === "launcher")
+            ? C.Color.accent : (item.bar?.barForeground ?? C.Color.foreground)
+          font.pixelSize: 14
+          font.family: C.Style.font.family
+          text: item.vertical && item.key !== "clock" ? item.label.slice(0, 2) : item.label
+          textFormat: Text.PlainText
+        }
       }
       MouseArea {
         id: mouse

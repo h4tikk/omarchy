@@ -23,6 +23,7 @@ pkgs.stdenvNoCC.mkDerivation {
     dir="$out/share/omarchy"
     mkdir -p "$out/bin" "$dir"
     cp -r shell default bin "$dir/"
+    ln -s ${pkgs.nerd-fonts.symbols-only}/share/fonts/truetype/NerdFonts/Symbols/SymbolsNerdFont-Regular.ttf "$dir/default/symbols.ttf"
     cp ${pkgs.writeText "settings.json" (builtins.toJSON config)} "$dir/default/settings.json"
     cp ${pkgs.writeText "themes.json" (builtins.toJSON palettes)} "$dir/default/themes.json"
     patchShebangs "$dir/bin"

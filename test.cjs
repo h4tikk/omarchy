@@ -374,3 +374,8 @@ assertDeepEqual(config.rank(entries, 'editor', ['text']).map(e => e.id), ['code'
 assertEqual(config.rank(entries, 'ПРОГ text', [])[0].id, 'text', 'search combines keywords and localized text')
 assertDeepEqual(config.rank(entries, 'shutdown', []), [], 'search does not insert system commands')
 assertDeepEqual(config.remember(['text','code'], 'code'), ['code','text'], 'history moves an app to the front without duplicates')
+
+assert(config.distroIcon('ID="nixos"\nID_LIKE=arch') === "", "prefer distro over family")
+assert(config.distroIcon('ID=derivative\nID_LIKE="linux arch"') === "", "recognize Arch derivatives")
+assert(config.distroIcon("ID=void") === "", "recognize Void Linux")
+assert(config.distroIcon("BUILD_ID=arch") === "◈", "ignore unrelated release fields")

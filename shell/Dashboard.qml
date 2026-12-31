@@ -19,10 +19,10 @@ PanelWindow {
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
   WlrLayershell.namespace: "omarchy-dashboard"
-  color: "#60000000"
+  color: "transparent"
   readonly property string page: host.page
   property string pending: ""
-  readonly property var titles: ({launcher:"Приложения", control:"Управление", power:"Питание", notifications:"Уведомления", clock:"Календарь", settings:"Панель и обои"})
+  readonly property var titles: ({audio:"Звук", network:"Сеть", launcher:"Приложения", control:"Управление", power:"Питание", notifications:"Уведомления", clock:"Календарь", settings:"Панель и обои"})
   onPageChanged: pending = ""
   function closePanel() { host.page = "" }
   Shortcut { sequence: "Escape"; onActivated: win.closePanel() }
@@ -31,7 +31,8 @@ PanelWindow {
   Component { id: appearance; PanelSettings { host: win.host } }
   component Label: Text {
     color: C.Color.foreground
-    font.pixelSize: 15
+    font.family: C.Style.font.family
+    font.pixelSize: 14
     textFormat: Text.PlainText
     elide: Text.ElideRight
     verticalAlignment: Text.AlignVCenter
@@ -50,16 +51,31 @@ PanelWindow {
     }
     background: Rectangle {
       color: action.selected || action.hovered ? C.Color.accent : Qt.alpha(C.Color.foreground, 0.09)
-      radius: 10
       border.color: action.visualFocus ? C.Color.accent : "transparent"
     }
   }
   Rectangle {
     id: card
-    anchors.centerIn: parent
-    width: Math.min(win.width - 32, win.page === "settings" ? 760 : 530)
-    height: Math.min(win.height - 44, win.page === "power" ? 290 : 570)
-    radius: 20
+    readonly property string edge: host.config.bar.position || "top"
+    readonly property bool vertical: edge === "left" || edge === "right"
+    readonly property int inset: host.config.bar.height + 6
+    function aligned(length, size) {
+      return Math.round(Math.max(6, Math.min(host.popupCenter - size / 2, length - size - 6)))
+    }
+    width: Math.min(win.width - (vertical ? inset : 6) - 6, win.page === "settings" ? 760 : 500)
+    readonly property int preferredHeight: {
+      switch (win.page) {
+      case "audio":
+      case "network":
+      case "control": return Math.min(540, Math.ceil(body.item?.contentHeight || 0) + 108)
+      case "power": return Quickshell.env("XDG_SESSION_ID") ? 300 : 252
+      case "clock": return 410
+      default: return 540
+      }
+    }
+    height: Math.min(win.height - (vertical ? 6 : inset) - 6, preferredHeight)
+    x: vertical ? (edge === "left" ? inset : win.width - width - inset) : aligned(win.width, width)
+    y: vertical ? aligned(win.height, height) : (edge === "top" ? inset : win.height - height - inset)
     color: C.Color.background
     border.color: Qt.alpha(C.Color.foreground, 0.15)
     MouseArea { anchors.fill: parent }
@@ -68,14 +84,17 @@ PanelWindow {
       anchors.margins: 22
       spacing: 15
       RowLayout {
-        Label { text: win.titles[win.page] || ""; font.pixelSize: 23; font.bold: true; Layout.fillWidth: true }
+        Label { text: win.titles[win.page] || ""; font.family: C.Style.font.family; font.pixelSize: 18; font.bold: true; Layout.fillWidth: true }
         Action { text: "×"; onClicked: win.closePanel() }
       }
       Loader {
+        id: body
         Layout.fillHeight: true
         Layout.fillWidth: true
         sourceComponent: {
           switch (win.page) {
+          case "audio": return audioPage
+          case "network": return networkPage
           case "launcher": return appsPage
           case "power": return power
           case "clock": return calendar
@@ -89,31 +108,22 @@ PanelWindow {
   }
 
   Component {
-    id: control
+    id: audioPage
     Flickable {
       clip: true
-      contentHeight: controls.implicitHeight
+      contentHeight: rows.implicitHeight
       ColumnLayout {
-        id: controls
+        id: rows
         width: parent.width
         spacing: 12
-        RowLayout {
-          Action { text: "Панель и обои"; onClicked: host.page = "settings" }
-          Action { text: "Календарь"; onClicked: host.page = "clock" }
-          Action { text: "Питание"; onClicked: host.page = "power" }
-        }
+        Label { text: host.sink?.audio ? "Вывод" : "Нет устройства вывода"; Layout.fillWidth: true }
         RowLayout {
           visible: !!host.sink?.audio
           Action { text: host.volumeLabel; onClicked: host.sink.audio.muted = !host.sink.audio.muted }
-          Controls.Slider {
+          PanelSlider {
             Layout.fillWidth: true
             value: host.sink?.audio?.volume || 0
             onMoved: host.sink.audio.volume = value
-          }
-          Action {
-            visible: !!host.mic?.audio
-            text: host.mic?.audio?.muted ? "Микр. выкл." : "Микр. вкл."
-            onClicked: host.mic.audio.muted = !host.mic.audio.muted
           }
         }
         Repeater {
@@ -126,45 +136,32 @@ PanelWindow {
             onClicked: Pipewire.preferredDefaultAudioSink = modelData
           }
         }
+        Label { text: "Микрофон"; visible: !!host.mic?.audio }
         RowLayout {
-          visible: !!host.player
-          Action { text: "‹"; onClicked: host.player.previous() }
-          Action { Layout.fillWidth: true; text: host.player?.trackTitle || "Пауза"; onClicked: host.player.togglePlaying() }
-          Action { text: "›"; onClicked: host.player.next() }
-        }
-        RowLayout {
-          visible: light.value >= 0
-          Label { text: "Яркость" }
-          Controls.Slider {
+          visible: !!host.mic?.audio
+          Action {
+            text: host.mic?.audio?.muted ? "Выкл." : Math.round((host.mic?.audio?.volume || 0) * 100) + "%"
+            onClicked: host.mic.audio.muted = !host.mic.audio.muted
+          }
+          PanelSlider {
             Layout.fillWidth: true
-            value: light.value / 100
-            onPressedChanged: if (!pressed && light.value >= 0) {
-              const percent = Math.max(1, Math.round(value * 100)) + "%"
-              changeLight.command = ["brightnessctl", "-c", "backlight", "set", percent]
-              changeLight.running = true
-            }
+            value: host.mic?.audio?.volume || 0
+            onMoved: host.mic.audio.volume = value
           }
         }
-        Process {
-          id: light
-          property int value: -1
-          command: ["brightnessctl", "-c", "backlight", "-m"]
-          running: true
-          stdout: StdioCollector {
-            onStreamFinished: {
-              const level = parseInt(text.split(",")[3])
-              if (Number.isFinite(level)) light.value = level
-            }
-          }
-        }
-        Process {
-          id: changeLight
-          onExited: code => {
-            host.message(code === 0 ? "Яркость  " + command[4] : "Не удалось изменить яркость")
-            light.running = true
-          }
-        }
-        Label { text: "Сеть   " + host.links.map(d => d.name).join("   "); Layout.fillWidth: true }
+      }
+    }
+  }
+  Component {
+    id: networkPage
+    Flickable {
+      clip: true
+      contentHeight: rows.implicitHeight
+      ColumnLayout {
+        id: rows
+        width: parent.width
+        spacing: 12
+        Label { text: host.links.map(d => d.name).join("   ") || "Нет подключения"; Layout.fillWidth: true }
         RowLayout {
           Action { text: "Wi-Fi"; selected: Networking.wifiEnabled; onClicked: Networking.wifiEnabled = !Networking.wifiEnabled }
           Action {
@@ -222,6 +219,65 @@ PanelWindow {
             }
           }
         }
+      }
+    }
+  }
+  Component {
+    id: control
+    Flickable {
+      clip: true
+      contentHeight: controls.implicitHeight
+      ColumnLayout {
+        id: controls
+        width: parent.width
+        spacing: 12
+        RowLayout {
+          Action { text: "Панель и обои"; onClicked: host.page = "settings" }
+          Action { text: "Календарь"; onClicked: host.page = "clock" }
+          Action { text: "Питание"; onClicked: host.page = "power" }
+        }
+        RowLayout {
+          Action { text: "Звук"; onClicked: host.page = "audio" }
+          Action { text: "Сеть"; onClicked: host.page = "network" }
+        }
+        RowLayout {
+          visible: !!host.player
+          Action { text: "‹"; onClicked: host.player.previous() }
+          Action { Layout.fillWidth: true; text: host.player?.trackTitle || "Пауза"; onClicked: host.player.togglePlaying() }
+          Action { text: "›"; onClicked: host.player.next() }
+        }
+        RowLayout {
+          visible: light.value >= 0
+          Label { text: "Яркость" }
+          PanelSlider {
+            Layout.fillWidth: true
+            value: light.value / 100
+            onPressedChanged: if (!pressed && light.value >= 0) {
+              const percent = Math.max(1, Math.round(value * 100)) + "%"
+              changeLight.command = ["brightnessctl", "-c", "backlight", "set", percent]
+              changeLight.running = true
+            }
+          }
+        }
+        Process {
+          id: light
+          property int value: -1
+          command: ["brightnessctl", "-c", "backlight", "-m"]
+          running: true
+          stdout: StdioCollector {
+            onStreamFinished: {
+              const level = parseInt(text.split(",")[3])
+              if (Number.isFinite(level)) light.value = level
+            }
+          }
+        }
+        Process {
+          id: changeLight
+          onExited: code => {
+            host.message(code === 0 ? "Яркость  " + command[4] : "Не удалось изменить яркость")
+            light.running = true
+          }
+        }
         Label { id: stats; Layout.fillWidth: true; text: "Система"; wrapMode: Text.Wrap }
         Process {
           id: resources
@@ -254,7 +310,7 @@ PanelWindow {
   Component {
     id: calendar
     ColumnLayout {
-      Label { text: Qt.formatDate(new Date(), "MMMM yyyy"); color: C.Color.accent; font.pixelSize: 20 }
+      Label { text: Qt.formatDate(new Date(), "MMMM yyyy"); color: C.Color.accent; font.family: C.Style.font.family; font.pixelSize: 18 }
       Controls.DayOfWeekRow {
         Layout.fillWidth: true
         delegate: Label { required property var model; text: model.shortName; horizontalAlignment: Text.AlignHCenter }

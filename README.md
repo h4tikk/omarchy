@@ -10,7 +10,9 @@ Build with `nix-build` using a local nixpkgs, then run `./result/bin/omarchy-pan
 | --- | --- |
 | `omarchy-launcher` | Toggle installed applications only. Search by name, ID, generic name or keywords. Use arrows, Enter or a click. Escape closes it. |
 | `omarchy-settings` | Edit the palette, edge, size, transparency, widget placement and wallpaper |
-| `omarchy-panel-ctl toggle control` | Open audio, media, network and system controls |
+| `omarchy-panel-ctl toggle control` | Open system and media controls |
+| `omarchy-panel-ctl toggle audio` | Adjust output and microphone volume and select an output device |
+| `omarchy-panel-ctl toggle network` | Manage Wi-Fi, Bluetooth and VPN connections |
 | `omarchy-panel-ctl toggle clock` | Calendar and optional weather |
 | `omarchy-panel-ctl toggle notifications` | Recent notifications and do-not-disturb |
 | `omarchy-panel-ctl toggle power` | Power actions, each requiring a second click |
@@ -18,7 +20,7 @@ Build with `nix-build` using a local nixpkgs, then run `./result/bin/omarchy-pan
 
 Commands use the running panel's IPC endpoint. Use executables from the same package build as the running panel. For Umbriel an example shortcut in the existing bindings section is `"Mod+Space" = { action = "spawn omarchy-launcher", repeat = false }`.
 
-The launcher uses Quickshell DesktopEntries. It does not interpret typed shell commands. Application history stores up to 30 desktop IDs. The title picker requires foreign-toplevel support. Right or middle click on the title closes that window. Workspaces and the keyboard layout appear on Umbriel where the compositor exposes them via its event stream.
+The launcher uses Quickshell DesktopEntries. It does not interpret typed shell commands. Application history stores up to 30 desktop IDs. The active application icon requires foreign-toplevel support. Right or middle click on the icon closes that window. Workspaces and the keyboard layout appear on Umbriel where the compositor exposes them via its event stream.
 
 ## Settings
 
@@ -42,7 +44,7 @@ programs.omarchy-panel = {
 
 [default/themes.json](default/themes.json) contains the built-in palettes. Add a named palette through `programs.omarchy-panel.themes` with six-digit hex values for `background`, `foreground` and `accent`. Saved UI choices override defaults. Settings supplied through Nix are public store data.
 
-PipeWire, UPower, BlueZ, NetworkManager, MPRIS and a hardware backlight enable their respective controls. The network controls list known wireless networks and NetworkManager VPN/WireGuard profiles. The VPN label is based on interface names. Resource readings are snapshots, including NVIDIA utilization when nvidia-smi is present. Weather is disabled by default. Setting `weatherLocation` sends that location to wttr.in when opening the calendar. Notification history holds up to 50 text entries in memory only.
+PipeWire, UPower, BlueZ, NetworkManager, MPRIS and a hardware backlight enable their respective controls. The network controls list known wireless networks and NetworkManager VPN/WireGuard profiles. The VPN icon is based on interface names. Resource readings are snapshots, including NVIDIA utilization when nvidia-smi is present. Weather is disabled by default. Setting `weatherLocation` sends that location to wttr.in when opening the calendar. Notification history holds up to 50 text entries in memory only.
 
 ## Greeter
 

@@ -19,10 +19,11 @@ BarWidget {
         required property var modelData
         width: 23
         height: 22
-        radius: 7
         color: modelData.active ? C.Color.accent : "transparent"
         Text {
           anchors.centerIn: parent
+          font.family: C.Style.font.family
+          font.pixelSize: 13
           text: parent.modelData.index
           color: parent.modelData.active ? C.Color.background : (root.bar?.barForeground ?? C.Color.foreground)
           opacity: parent.modelData.occupied || parent.modelData.active || mouse.containsMouse ? 1 : 0.48

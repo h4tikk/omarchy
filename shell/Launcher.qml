@@ -23,11 +23,12 @@ ColumnLayout {
     Layout.fillWidth: true
     implicitHeight: 46
     leftPadding: 14
-    font.pixelSize: 17
+    font.family: C.Style.font.family
+    font.pixelSize: 14
     color: C.Color.foreground
     placeholderText: "Поиск приложений"
     placeholderTextColor: Qt.alpha(C.Color.foreground, 0.6)
-    background: Rectangle { radius: 10; color: "transparent"; border.color: C.Color.accent }
+    background: Rectangle { color: "transparent"; border.color: C.Color.accent }
     focus: true
     Component.onCompleted: forceActiveFocus()
     Keys.onDownPressed: apps.incrementCurrentIndex()
@@ -46,6 +47,8 @@ ColumnLayout {
     onModelChanged: { currentIndex = 0; positionViewAtBeginning() }
     Text {
       anchors.centerIn: parent
+      font.family: C.Style.font.family
+      font.pixelSize: 14
       text: "Ничего не найдено"
       color: C.Color.foreground
       visible: !apps.count
@@ -55,7 +58,6 @@ ColumnLayout {
       required property var modelData
       width: apps.width
       height: 52
-      radius: 10
       color: ListView.isCurrentItem ? Qt.alpha(C.Color.accent, 0.22) : hover.hovered ? Qt.alpha(C.Color.foreground, 0.09) : "transparent"
       HoverHandler { id: hover }
       RowLayout {
@@ -67,7 +69,7 @@ ColumnLayout {
           Layout.preferredHeight: 32
           fillMode: Image.PreserveAspectFit
           source: row.modelData.icon ? Quickshell.iconPath(row.modelData.icon) : ""
-          Text { anchors.centerIn: parent; visible: !parent.source.toString() || parent.status === Image.Error; text: row.modelData.name.charAt(0); font.pixelSize: 22; color: C.Color.accent }
+          Text { anchors.centerIn: parent; visible: !parent.source.toString() || parent.status === Image.Error; text: row.modelData.name.charAt(0); font.family: C.Style.font.family; font.pixelSize: 22; color: C.Color.accent }
           sourceSize: Qt.size(32,32)
         }
         Text {
@@ -75,7 +77,8 @@ ColumnLayout {
           text: row.modelData.name
           textFormat: Text.PlainText
           color: C.Color.foreground
-          font.pixelSize: 16
+          font.family: C.Style.font.family
+          font.pixelSize: 14
           elide: Text.ElideRight
         }
         Text { visible: row.ListView.isCurrentItem; text: "↵"; color: C.Color.accent }

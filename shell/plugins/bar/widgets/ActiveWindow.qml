@@ -14,22 +14,10 @@ BarWidget {
 
   readonly property var appLibrary: bar && bar.shell ? bar.shell.appLibrary : null
   readonly property var toplevel: ToplevelManager.activeToplevel
-  readonly property int maxLabelWidth: Number(setting("maxWidth", 280))
-  // Holds this much room whatever the title, so what stands beside it keeps still.
-  readonly property int minLabelWidth: Number(setting("minWidth", 0))
-  // Shown while no window is focused so a reserved slot doesn't sit empty.
-  readonly property string emptyLabel: String(setting("label", "")) || (minLabelWidth > 0 ? Commons.I18n.t("menuBar.desktop") : "")
-  readonly property real labelWidth: minLabelWidth >= maxLabelWidth ? minLabelWidth
-    : Math.max(minLabelWidth, Math.min(maxLabelWidth, labelText.implicitWidth))
-  readonly property string title: titleFor(toplevel)
-  readonly property bool showDivider: minLabelWidth > 0 && fixedEdge === "end"
+  readonly property var activeEntry: toplevel ? DesktopEntries.heuristicLookup(toplevel.appId) : null
+  readonly property string title: toplevel?.title || toplevel?.appId || ""
   readonly property bool canSwitch: open.windows.length > 0
   readonly property bool tooltipHovered: visible && opacity > 0 && mouseArea.containsMouse && !menuOpen
-
-  function titleFor(window) {
-    if (window) return window.title || window.appId || ""
-    return emptyLabel
-  }
 
   function close() {
     root.menuOpen = false
@@ -43,8 +31,8 @@ BarWidget {
 
   onCanSwitchChanged: if (!canSwitch) menuOpen = false
 
-  visible: (title !== "" || minLabelWidth > 0) && !vertical
-  implicitWidth: visible ? labelWidth + Style.spacing.controlPaddingX * 2 : 0
+  visible: !!toplevel
+  implicitWidth: visible ? 30 : 0
   implicitHeight: barSize
 
   Behavior on implicitWidth {
@@ -54,46 +42,29 @@ BarWidget {
   OpenWindows {
     id: open
     window: root.QsWindow.window
-    bringsBack: root.enabled && root.visible && !(root.bar && root.bar.barHidden) && root.emptyLabel !== ""
-  }
-
-  Rectangle {
-    visible: root.showDivider
-    anchors.left: parent.left
-    anchors.verticalCenter: parent.verticalCenter
-    width: 1
-    height: Math.max(Style.space(10), root.barSize - Style.space(8))
-    color: root.bar ? root.bar.barForeground : Commons.Color.foreground
-    opacity: 0.28
   }
 
   BarChip {
     anchors.fill: parent
     anchors.margins: Style.space(2)
-    anchors.leftMargin: root.showDivider ? Style.space(4) : Style.space(2)
-    ink: labelText.color
+    ink: root.bar ? root.bar.barForeground : Commons.Color.foreground
     lit: root.menuOpen
     hovered: root.canSwitch && mouseArea.containsMouse
   }
 
-  Item {
-    anchors.fill: parent
-    anchors.leftMargin: root.showDivider ? Style.space(10) : Style.space(8)
-    anchors.rightMargin: Style.space(8)
-    clip: true
-
+  Image {
+    anchors.centerIn: parent
+    sourceSize: Qt.size(18, 18)
+    width: 18
+    height: 18
+    fillMode: Image.PreserveAspectFit
+    source: root.toplevel ? Quickshell.iconPath(root.activeEntry?.icon || root.toplevel.appId, "application-x-executable") : ""
     Text {
-      id: labelText
-      textFormat: Text.PlainText
-      anchors.verticalCenter: parent.verticalCenter
-      anchors.left: parent.left
-      width: parent.width
-      text: root.title
-      color: root.bar ? root.bar.barForeground : Commons.Color.foreground
-      font.family: root.bar ? root.bar.fontFamily : Style.font.family
-      font.pixelSize: Style.font.body
-      elide: Text.ElideRight
-      opacity: 0.85
+      anchors.centerIn: parent
+      visible: parent.status === Image.Error
+      text: "▣"
+      color: root.bar?.barForeground ?? Commons.Color.foreground
+      font.pixelSize: 16
     }
   }
 

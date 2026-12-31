@@ -681,7 +681,7 @@ BarWidget {
 
           CornerRectangle {
             anchors.fill: parent
-            radius: Math.max(2, Style.cornerRadius)
+            radius: Style.cornerRadius
             color: backMouse.containsMouse ? Style.hoverFillFor(root.foreground, root.foreground) : "transparent"
           }
 
@@ -804,7 +804,7 @@ BarWidget {
               CornerRectangle {
                 visible: !menuRow.modelData.isSeparator
                 anchors.fill: parent
-                radius: Math.max(2, Style.cornerRadius)
+                radius: Style.cornerRadius
                 color: rowMouse.containsMouse && menuRow.modelData.enabled ? Style.hoverFillFor(root.foreground, root.foreground) : "transparent"
               }
 

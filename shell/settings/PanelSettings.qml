@@ -21,6 +21,7 @@ ColumnLayout {
     hoverEnabled: true
     contentItem: Text {
       text: button.text
+      font.family: C.Style.font.family
       font.pixelSize: 14
       color: button.selected ? C.Color.background : C.Color.foreground
       horizontalAlignment: Text.AlignHCenter
@@ -28,12 +29,12 @@ ColumnLayout {
     }
     background: Rectangle {
       color: button.selected ? C.Color.accent : Qt.alpha(C.Color.foreground, button.hovered ? 0.18 : 0.08)
-      radius: 10
       border.color: button.visualFocus ? C.Color.accent : "transparent"
     }
   }
   component Caption: Text {
-    font.pixelSize: 15
+    font.family: C.Style.font.family
+    font.pixelSize: 14
     color: C.Color.foreground
     elide: Text.ElideMiddle
     textFormat: Text.PlainText
@@ -67,14 +68,13 @@ ColumnLayout {
             Layout.fillWidth: true
             implicitHeight: 82
             color: swatch.background
-            radius: 12
             border.width: editor.config.theme === modelData ? 2 : 1
             border.color: editor.config.theme === modelData ? C.Color.accent : Qt.alpha(C.Color.foreground, 0.25)
             Column {
               anchors.centerIn: parent
               spacing: 10
-              Rectangle { radius: 3; width: 54; height: 6; color: parent.parent.swatch.accent }
-              Text { text: parent.parent.modelData; color: parent.parent.swatch.foreground; font.pixelSize: 15 }
+              Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 54; height: 6; color: parent.parent.swatch.accent }
+              Text { anchors.horizontalCenter: parent.horizontalCenter; text: parent.parent.modelData; color: parent.parent.swatch.foreground; font.family: C.Style.font.family; font.pixelSize: 14 }
             }
             MouseArea { anchors.fill: parent; onClicked: editor.host.save({ theme: paletteCard.modelData }) }
           }
@@ -95,7 +95,7 @@ ColumnLayout {
       }
       RowLayout {
         Caption { text: "Размер  " + editor.config.bar.height + " px" }
-        Controls.Slider {
+        PanelSlider {
           Layout.fillWidth: true
           from: 26; to: 56; stepSize: 2
           value: editor.config.bar.height
@@ -176,7 +176,6 @@ ColumnLayout {
             anchors.fill: parent
             anchors.margins: 2
             color: "transparent"
-            radius: 6
             border.width: tile.modelData === editor.host.wallpaper ? 2 : 0
             border.color: C.Color.accent
           }

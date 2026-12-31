@@ -115,12 +115,21 @@ ShellRoot {
     C.Color.foreground = palette.foreground
     C.Color.accent = palette.accent
     C.Color.loadShell("[bar]\nsize-horizontal = " + config.bar.height + "\nsize-vertical = " + config.bar.height)
-    C.Style.cornerRadius = 9
+    C.Style.cornerRadius = 0
   }
   onConfigChanged: Qt.callLater(applyTheme)
-  function show(name, screen) {
-    if (!["launcher", "control", "notifications", "power", "clock", "settings"].includes(name)) return
+  property real popupCenter: 0
+  function show(name, screen, button) {
+    if (!["launcher", "audio", "network", "control", "notifications", "power", "clock", "settings"].includes(name)) return
     target = screen || ToplevelManager.activeToplevel?.screens[0] || Quickshell.screens[0]
+    const key = name === "settings" ? "control" : name
+    const bar = panelLoader.item
+    const slot = bar?.moduleSlots.find(s => s?.moduleName === "omarchy." + key
+      && s.activeItem?.visible && bar.slotScreenName(s) === target.name)
+    const source = button || slot?.activeItem
+    const vertical = bar?.vertical
+    const point = source?.mapToItem(null, source.width / 2, source.height / 2)
+    popupCenter = point ? (vertical ? point.y : point.x) : (vertical ? target.height : target.width) / 2
     page = page === name ? "" : name
   }
   function message(value) { osd = value; hideOsd.restart() }
@@ -171,54 +180,59 @@ ShellRoot {
       readonly property string key: moduleName.slice(8)
       readonly property string label: {
         switch (key) {
-        case "launcher": return item.vertical ? " " : "Приложения"
-        case "clock": return Qt.formatDateTime(clock.date, vertical ? "HH\nmm" : "ddd  d MMM   HH:mm")
-        case "keyboard": return root.keyboard
-        case "media": return root.player ? (root.player.isPlaying ? "Ⅱ " : "▶ ") + (root.player.trackTitle || "").slice(0, 20) : ""
-        case "audio": return root.sink ? root.volumeLabel : ""
-        case "battery": return root.battery?.isLaptopBattery ? "BAT " + Math.round(root.battery.percentage * 100) + "%" : ""
-        case "network": return root.links.some(d => /^(tun|wg|vpn|ppp)/.test(d.name)) ? "VPN" : root.links.length ? "NET" : "Offline"
-        case "notifications": return root.config.notifications ? "◇ " + root.history.length : ""
-        case "control": return "☷"
-        case "power": return "⏻"
+        case "launcher": return root.distroIcon
+        case "clock": return Qt.formatDateTime(clock.date, vertical ? "HH\nmm" : "HH:mm")
+        case "keyboard": return "\uf11c"
+        case "media": return root.player ? (root.player.isPlaying ? "\uf04c" : "\uf04b") : ""
+        case "audio": return !root.sink || root.sink.audio?.muted ? "\uf026" : "\uf028"
+        case "battery": return root.battery?.isLaptopBattery ? String.fromCharCode(0xf244 - Math.round(root.battery.percentage * 4)) : ""
+        case "network": return root.links.some(d => /^(tun|wg|vpn|ppp)/.test(d.name)) ? "\uf023" : root.links.length ? "\uf1eb" : "\uf127"
+        case "notifications": return root.config.notifications ? (root.history.length ? "\uf0f3" : "\uf0a2") : ""
+        case "control": return "\uf1de"
+        case "power": return "\uf011"
         default: return ""
         }
       }
       visible: label !== ""
-      implicitWidth: visible ? content.implicitWidth + (vertical && key === "launcher" ? 8 : 16) : 0
-      implicitHeight: visible ? content.implicitHeight + 8 : 0
-      Row {
-        id: content
+      readonly property bool tooltipHovered: visible && mouse.containsMouse && !root.page
+      readonly property string hint: {
+        switch (key) {
+        case "keyboard": return root.widgetNames[key] + " · " + root.keyboard
+        case "audio": return root.sink ? root.volumeLabel : "Нет устройства вывода"
+        case "network": return root.links.map(d => d.name).join(" · ") || "Нет подключения"
+        case "clock": return Qt.formatDate(clock.date, "dddd, d MMMM")
+        case "battery": return Math.round((root.battery?.percentage || 0) * 100) + "%"
+        case "media": return root.player?.trackTitle || root.widgetNames[key]
+        case "notifications": return root.widgetNames[key] + " · " + root.history.length
+        default: return root.widgetNames[key]
+        }
+      }
+      Accessible.name: hint
+      onHintChanged: if (tooltipHovered) bar?.showTooltip(item, hint)
+      implicitWidth: visible ? (vertical ? barSize : key === "clock" ? text.implicitWidth + 16 : 30) : 0
+      implicitHeight: visible ? (vertical && key !== "clock" ? 30 : barSize) : 0
+      Text {
+        id: text
         anchors.centerIn: parent
-        spacing: 7
-        Text {
-          visible: item.key === "launcher"
-          anchors.verticalCenter: parent.verticalCenter
-          color: text.color
-          font.family: symbols.name || C.Style.font.family
-          font.pixelSize: 17
-          text: root.distroIcon
-        }
-        Text {
-          id: text
-          anchors.verticalCenter: parent.verticalCenter
-          visible: item.key !== "launcher" || !item.vertical
-          color: !item.bar?.transparent && (mouse.containsMouse || item.key === "launcher")
-            ? C.Color.accent : (item.bar?.barForeground ?? C.Color.foreground)
-          font.pixelSize: 14
-          font.family: C.Style.font.family
-          text: item.vertical && item.key !== "clock" ? item.label.slice(0, 2) : item.label
-          textFormat: Text.PlainText
-        }
+        color: !item.bar?.transparent && (mouse.containsMouse || item.key === "launcher")
+          ? C.Color.accent : (item.bar?.barForeground ?? C.Color.foreground)
+        font.pixelSize: item.key === "clock" ? (item.vertical ? 11 : 14) : item.key === "launcher" ? 18 : 15
+        font.family: item.key === "clock" ? C.Style.font.family : symbols.name
+        horizontalAlignment: Text.AlignHCenter
+        text: item.label
+        textFormat: Text.PlainText
       }
       MouseArea {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
+        onEntered: item.bar?.showTooltip(item, item.hint)
+        onExited: item.bar?.hideTooltip(item)
         onClicked: {
+          item.bar?.hideTooltip(item)
           if (item.key === "keyboard") Quickshell.execDetached(["umbriel", "msg", "keyboard-layout-next"])
           else if (item.key === "media") root.player?.togglePlaying()
-          else root.show(["audio", "battery", "network"].includes(item.key) ? "control" : item.key, item.QsWindow.window.screen)
+          else root.show(item.key === "battery" ? "control" : item.key, item.QsWindow.window.screen, item)
         }
         onWheel: wheel => {
           if (item.key !== "audio" || !root.sink?.audio) { wheel.accepted = false; return }
@@ -229,6 +243,7 @@ ShellRoot {
   }
   LazyLoader {
     active: root.ready
+    id: panelLoader
     component: Bar {
       shell: root
       barConfig: root.config.bar
@@ -279,9 +294,11 @@ ShellRoot {
       implicitWidth: Math.min(480, info.implicitWidth + 42)
       implicitHeight: info.height + 28
       color: "transparent"
-      Rectangle { anchors.fill: parent; radius: 14; color: C.Color.background; border.color: C.Color.accent }
+      Rectangle { anchors.fill: parent; color: C.Color.background; border.color: C.Color.accent }
       Text {
         id: info
+        font.family: C.Style.font.family
+        font.pixelSize: 14
         anchors.centerIn: parent
         width: Math.min(438, implicitWidth)
         text: root.osd || root.toast

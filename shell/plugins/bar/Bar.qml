@@ -18,6 +18,8 @@ Item {
   property var barWidgetRegistry: fallbackBarWidgetRegistry
   property var pluginRegistry: null
   property var barConfig: ({})
+  readonly property bool modular: barConfig?.background === "modules"
+  readonly property int panelRadius: Math.max(0, Math.min(barSize / 2, barConfig?.radius || 0))
   property var shell: null
   property var manifest: null
   QtObject {
@@ -2177,10 +2179,11 @@ Item {
       // A theme's edge and texture belong to a solid bar: over a clear one they
       // would be lines across the wallpaper.
       BorderSurface {
-        readonly property bool solid: !root.transparent && !root.glassy
+        readonly property bool solid: !root.modular && !root.transparent && !root.glassy
 
         anchors.fill: parent
-        color: root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background)
+        radius: root.panelRadius
+        color: root.modular || root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background)
         borderSpec: solid ? Border.surfaceSpec("bar", "border", root.background, 0) : Border.none()
         texture: solid ? Border.texture("bar") : null
       }
@@ -3392,6 +3395,14 @@ Item {
       width: root.vertical ? slot.widgetWidth : slot.alongLength
       height: root.vertical ? slot.alongLength : slot.widgetHeight
       clip: slot.dragSource || slot.removalPending
+
+      Rectangle {
+        anchors.fill: parent
+        anchors.margins: 2
+        visible: root.modular && parent.width > 4 && parent.height > 4
+        color: root.background
+        radius: Math.min(root.panelRadius, width / 2, height / 2)
+      }
 
       RoomOutline { visible: slot.dragSource }
 

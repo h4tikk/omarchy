@@ -103,10 +103,24 @@ ColumnLayout {
         }
       }
       RowLayout {
-        Choice {
-          text: "Прозрачный фон"
-          selected: editor.config.bar.background === "none"
-          onClicked: editor.host.mutateShellConfig(d => { d.bar.background = selected ? "opaque" : "none" })
+        Caption { text: "Скругление  " + Math.min(Math.floor(editor.config.bar.height / 2), editor.config.bar.radius || 0) + " px" }
+        PanelSlider {
+          Layout.fillWidth: true
+          from: 0; to: Math.floor(editor.config.bar.height / 2); stepSize: 1
+          value: editor.config.bar.radius || 0
+          onMoved: editor.host.mutateShellConfig(d => { d.bar.radius = Math.round(value) })
+        }
+      }
+      RowLayout {
+        Repeater {
+          model: ["opaque", "modules", "none"]
+          Choice {
+            required property int index
+            required property string modelData
+            text: ["Сплошная", "Модули", "Прозрачная"][index]
+            selected: editor.config.bar.background === modelData
+            onClicked: editor.host.mutateShellConfig(d => { d.bar.background = modelData })
+          }
         }
         Choice { text: "Сбросить панель"; onClicked: editor.host.resetPanel() }
       }

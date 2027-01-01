@@ -84,7 +84,6 @@ ShellRoot {
       anchors.centerIn: parent
       width: Math.min(396, parent.width - 32)
       height: content.implicitHeight + 64
-      radius: 22
       color: root.palette.background
       border.color: Qt.alpha(root.palette.foreground, 0.16)
       ColumnLayout {
@@ -123,7 +122,7 @@ ShellRoot {
           echoMode: root.responding && !root.echo ? TextInput.Password : TextInput.Normal
           inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
           readOnly: root.busy || root.preview
-          background: Rectangle { radius: 10; color: Qt.alpha(root.palette.foreground, 0.08); border.color: root.palette.accent }
+          background: Rectangle { color: Qt.alpha(root.palette.foreground, 0.08); border.color: root.palette.accent }
           Component.onCompleted: forceActiveFocus()
           onAccepted: root.submit()
         }
@@ -131,7 +130,7 @@ ShellRoot {
           Layout.fillWidth: true
           implicitHeight: 46
           enabled: !root.busy && !root.preview && root.command.length > 0
-          background: Rectangle { radius: 10; color: root.palette.accent }
+          background: Rectangle { color: root.palette.accent }
           contentItem: Text {
             text: root.busy ? "Подождите…" : root.responding ? "Войти" : "Продолжить"
             color: root.palette.background

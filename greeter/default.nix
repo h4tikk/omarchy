@@ -10,6 +10,7 @@ pkgs.runCommand "omarchy-greeter" { nativeBuildInputs = [ pkgs.makeWrapper ]; } 
   cp ${./shell.qml} "$dir/greeter/shell.qml"
   cp ${pkgs.writeText "themes.json" (builtins.toJSON palettes)} "$dir/default/themes.json"
   makeWrapper ${pkgs.quickshell}/bin/qs "$out/bin/omarchy-greeter" \
+    --set QT_WAYLAND_DISABLE_WINDOWDECORATION 1 \
     --set QT_LOGGING_RULES "quickshell.service.greetd.debug=false" \
     --set OMARCHY_PATH "$dir" \
     --set PANEL_THEME ${pkgs.lib.escapeShellArg theme} \

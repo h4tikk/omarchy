@@ -6,7 +6,7 @@ let
   config = lib.recursiveUpdate defaults settings;
   tools = with pkgs; [
     bash coreutils fontconfig imagemagick findutils gawk gnused procps curl
-    systemd brightnessctl networkmanager
+    systemd brightnessctl networkmanager cava
   ];
 in
 assert builtins.hasAttr config.theme palettes;

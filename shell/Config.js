@@ -1,3 +1,16 @@
+function wifiIcon(strength) {
+  const bars = Math.max(0, Math.min(4, Math.ceil((strength || 0) * 4)))
+  return ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"][bars]
+}
+
+function nowPlaying(player) {
+  if (!player) return ""
+  const artist = (player.trackArtist || "").trim()
+  const title = (player.trackTitle || "").trim()
+  if (!title) return artist || player.identity || "Медиа"
+  return artist && !title.toLowerCase().includes(artist.toLowerCase()) ? artist + " — " + title : title
+}
+
 function distroIcon(release) {
   function field(key) {
     const line = release.split("\n").find(row => row.startsWith(key + "="))
@@ -53,4 +66,4 @@ function place(layout, id, section, index) {
   target.splice(Math.max(0, at), 0, selected)
 }
 
-if (typeof module !== "undefined") module.exports = { distroIcon, normalize, rank, remember, place }
+if (typeof module !== "undefined") module.exports = { wifiIcon, nowPlaying, distroIcon, normalize, rank, remember, place }

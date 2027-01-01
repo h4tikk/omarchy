@@ -7,11 +7,12 @@
   "bar": {
     "position": "top",
     "height": 32,
+    "radius": 0,
     "background": "opaque",
     "layout": {
       "left": ["launcher", "workspaces", "active-window"],
       "center": ["clock"],
-      "right": ["media", "tray", "keyboard", "audio", "network", "battery", "notifications", "control", "power"]
+      "right": ["media", "cava", "tray", "keyboard", "audio", "network", "battery", "notifications", "control", "power"]
     }
   }
 }

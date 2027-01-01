@@ -161,7 +161,7 @@ PanelWindow {
         id: rows
         width: parent.width
         spacing: 12
-        Label { text: host.links.map(d => d.name).join("   ") || "Нет подключения"; Layout.fillWidth: true }
+        Label { text: host.networkLabel; Layout.fillWidth: true }
         RowLayout {
           Action { text: "Wi-Fi"; selected: Networking.wifiEnabled; onClicked: Networking.wifiEnabled = !Networking.wifiEnabled }
           Action {
@@ -240,11 +240,43 @@ PanelWindow {
           Action { text: "Звук"; onClicked: host.page = "audio" }
           Action { text: "Сеть"; onClicked: host.page = "network" }
         }
-        RowLayout {
+        ColumnLayout {
           visible: !!host.player
-          Action { text: "‹"; onClicked: host.player.previous() }
-          Action { Layout.fillWidth: true; text: host.player?.trackTitle || "Пауза"; onClicked: host.player.togglePlaying() }
-          Action { text: "›"; onClicked: host.player.next() }
+          Layout.fillWidth: true
+          spacing: 6
+          Label {
+            Layout.fillWidth: true
+            text: host.track
+            font.bold: true
+            elide: Text.ElideNone
+            wrapMode: Text.Wrap
+          }
+          Label {
+            Layout.fillWidth: true
+            text: [host.player?.trackAlbum, host.player?.identity].filter(Boolean).join(" · ")
+            visible: text !== ""
+            opacity: 0.7
+          }
+          RowLayout {
+            Action {
+              text: "Назад"
+              enabled: !!host.player?.canGoPrevious
+              opacity: enabled ? 1 : 0.45
+              onClicked: host.player?.previous()
+            }
+            Action {
+              Layout.fillWidth: true
+              text: host.player?.isPlaying ? "Пауза" : "Воспроизвести"
+              enabled: !!host.player?.canTogglePlaying
+              onClicked: host.player?.togglePlaying()
+            }
+            Action {
+              text: "Далее"
+              enabled: !!host.player?.canGoNext
+              opacity: enabled ? 1 : 0.45
+              onClicked: host.player?.next()
+            }
+          }
         }
         RowLayout {
           visible: light.value >= 0

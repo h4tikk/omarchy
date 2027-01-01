@@ -22,6 +22,12 @@ Commands use the running panel's IPC endpoint. Use executables from the same pac
 
 The launcher uses Quickshell DesktopEntries. It does not interpret typed shell commands. Application history stores up to 30 desktop IDs. The active application icon requires foreign-toplevel support. Right or middle click on the icon closes that window. Workspaces and the keyboard layout appear on Umbriel where the compositor exposes them via its event stream.
 
+## Bar widgets
+
+Choose a continuous background, separate modules or a transparent panel in Appearance. The radius slider affects the bar and its modules. Popups remain square.
+
+The media widget shows the current MPRIS artist and title. Left-click to pause or resume and right-click for track details and playback controls. The CAVA widget uses one shared spectrum for all monitors via PulseAudio or PipeWire's PulseAudio server. Remove the widget to stop the analyzer. The panel uses its own [CAVA configuration](default/cava.conf).
+
 ## Session lock
 
 The NixOS panel module installs a separate Quickshell locker and the omarchy-lock PAM service. Bind `systemctl --user start omarchy-screen-lock.service` to a shortcut and the before-sleep hook. The service reports readiness once the compositor confirms the session lock. It requires the Wayland ext-session-lock protocol. It uses the panel wallpaper with blur and a solid fallback. Restarting the panel leaves the locker running.
@@ -48,7 +54,7 @@ programs.omarchy-panel = {
 
 [default/themes.json](default/themes.json) contains the built-in palettes. Add a named palette through `programs.omarchy-panel.themes` with six-digit hex values for `background`, `foreground` and `accent`. Saved UI choices override defaults. Settings supplied through Nix are public store data.
 
-PipeWire, UPower, BlueZ, NetworkManager, MPRIS and a hardware backlight enable their respective controls. The network controls list known wireless networks and NetworkManager VPN/WireGuard profiles. The VPN icon is based on interface names. Resource readings are snapshots, including NVIDIA utilization when nvidia-smi is present. Weather is disabled by default. Setting `weatherLocation` sends that location to wttr.in when opening the calendar. Notification history holds up to 50 text entries in memory only.
+PipeWire, UPower, BlueZ, NetworkManager, MPRIS and a hardware backlight enable their respective controls. The network controls list known wireless networks and NetworkManager VPN/WireGuard profiles. Ethernet takes precedence over Wi-Fi. The Wi-Fi icon shows four signal levels and the tooltip shows the network name and strength. Resource readings are snapshots, including NVIDIA utilization when nvidia-smi is present. Weather is disabled by default. Setting `weatherLocation` sends that location to wttr.in when opening the calendar. Notification history holds up to 50 text entries in memory only.
 
 ## Greeter
 

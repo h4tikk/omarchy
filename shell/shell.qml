@@ -43,8 +43,17 @@ ShellRoot {
   readonly property var sink: Pipewire.defaultAudioSink
   readonly property var mic: Pipewire.defaultAudioSource
   readonly property var player: Mpris.players.values.find(p => p.isPlaying) || Mpris.players.values[0] || null
+  readonly property string track: Config.nowPlaying(player)
   readonly property var battery: UPower.displayDevice
   readonly property var links: Networking.devices.values.filter(d => d.connected && d.name !== "lo")
+  readonly property var ethernet: links.find(d => d.type === DeviceType.Wired && !/^(lo|docker|br-|veth|tun|tap|wg|xray)/.test(d.name))
+  readonly property var wifi: links.find(d => d.type === DeviceType.Wifi)
+  readonly property var accessPoint: wifi?.networks.values.find(n => n.connected) ?? null
+  readonly property real strength: accessPoint?.signalStrength || 0
+  readonly property string networkLabel: ethernet ? "Ethernet · " + ethernet.name
+    : wifi ? (accessPoint?.name || "Wi-Fi") + (strength > 0 ? " · " + Math.round(strength * 100) + "%" : "")
+    : "Нет подключения"
+  readonly property string networkIcon: ethernet ? "󰈀" : wifi ? Config.wifiIcon(strength) : "󰈂"
   readonly property string wallpaper: ready ? expand(config.wallpaper) : ""
   function expand(path) { return path.startsWith("~/") ? home + path.slice(1) : path }
   function fileUrl(path) { return "file://" + path.split("/").map(encodeURIComponent).join("/") }
@@ -81,7 +90,7 @@ ShellRoot {
   }
   readonly property var widgetNames: ({
     launcher: "Приложения", workspaces: "Рабочие столы", "active-window": "Активное окно",
-    clock: "Часы", media: "Плеер", tray: "Трей", keyboard: "Раскладка", audio: "Звук",
+    clock: "Часы", media: "Плеер", cava: "CAVA", tray: "Трей", keyboard: "Раскладка", audio: "Звук",
     network: "Сеть", battery: "Батарея", notifications: "Уведомления", control: "Управление", power: "Питание"
   })
   function sectionFor(key) {
@@ -170,6 +179,20 @@ ShellRoot {
     function onMutedChanged() { root.message(root.volumeLabel) }
   }
   readonly property string volumeLabel: sink?.audio?.muted ? "Mute" : "♪ " + Math.round((sink?.audio?.volume || 0) * 100) + "%"
+  property var levels: []
+  Process {
+    running: root.ready && !!root.sectionFor("cava")
+    command: ["cava", "-p", root.data + "cava.conf"]
+    stdout: SplitParser {
+      onRead: line => {
+        const values = line.split(";").slice(0, 16).map(Number)
+        if (values.length === 16 && values.every(Number.isFinite) && values.some((v, i) => v !== root.levels[i]))
+          root.levels = values
+      }
+    }
+    onExited: root.levels = []
+  }
+  Component { id: spectrumWidget; Spectrum { host: root } }
   Component { id: titleWidget; ActiveWindow {} }
   Component { id: trayWidget; Tray {} }
   Component { id: workspaceWidget; Workspaces { host: root } }
@@ -186,7 +209,7 @@ ShellRoot {
         case "media": return root.player ? (root.player.isPlaying ? "\uf04c" : "\uf04b") : ""
         case "audio": return !root.sink || root.sink.audio?.muted ? "\uf026" : "\uf028"
         case "battery": return root.battery?.isLaptopBattery ? String.fromCharCode(0xf244 - Math.round(root.battery.percentage * 4)) : ""
-        case "network": return root.links.some(d => /^(tun|wg|vpn|ppp)/.test(d.name)) ? "\uf023" : root.links.length ? "\uf1eb" : "\uf127"
+        case "network": return root.networkIcon
         case "notifications": return root.config.notifications ? (root.history.length ? "\uf0f3" : "\uf0a2") : ""
         case "control": return "\uf1de"
         case "power": return "\uf011"
@@ -199,21 +222,23 @@ ShellRoot {
         switch (key) {
         case "keyboard": return root.widgetNames[key] + " · " + root.keyboard
         case "audio": return root.sink ? root.volumeLabel : "Нет устройства вывода"
-        case "network": return root.links.map(d => d.name).join(" · ") || "Нет подключения"
+        case "network": return root.networkLabel
         case "clock": return Qt.formatDate(clock.date, "dddd, d MMMM")
         case "battery": return Math.round((root.battery?.percentage || 0) * 100) + "%"
-        case "media": return root.player?.trackTitle || root.widgetNames[key]
+        case "media": return root.track
         case "notifications": return root.widgetNames[key] + " · " + root.history.length
         default: return root.widgetNames[key]
         }
       }
       Accessible.name: hint
       onHintChanged: if (tooltipHovered) bar?.showTooltip(item, hint)
-      implicitWidth: visible ? (vertical ? barSize : key === "clock" ? text.implicitWidth + 16 : 30) : 0
+      readonly property bool mediaText: key === "media" && !vertical && root.track !== ""
+      implicitWidth: visible ? (vertical ? barSize : key === "clock" ? text.implicitWidth + 16 : mediaText ? 38 + song.width : 30) : 0
       implicitHeight: visible ? (vertical && key !== "clock" ? 30 : barSize) : 0
       Text {
         id: text
-        anchors.centerIn: parent
+        anchors.verticalCenter: parent.verticalCenter
+        x: item.mediaText ? 10 : Math.round((parent.width - width) / 2)
         color: !item.bar?.transparent && (mouse.containsMouse || item.key === "launcher")
           ? C.Color.accent : (item.bar?.barForeground ?? C.Color.foreground)
         font.pixelSize: item.key === "keyboard" ? 14 : item.key === "clock" ? (item.vertical ? 11 : 14) : item.key === "launcher" ? 18 : 15
@@ -222,16 +247,31 @@ ShellRoot {
         text: item.label
         textFormat: Text.PlainText
       }
+      Text {
+        id: song
+        visible: item.mediaText
+        x: 28
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(implicitWidth, 270, Math.max(90, (item.QsWindow.window?.screen?.width || 1280) / 2 - 325))
+        font.family: C.Style.font.family
+        font.pixelSize: 13
+        color: item.bar?.barForeground ?? C.Color.foreground
+        text: root.track
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+      }
       MouseArea {
         id: mouse
+        acceptedButtons: item.key === "media" ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
         anchors.fill: parent
         hoverEnabled: true
         onEntered: item.bar?.showTooltip(item, item.hint)
         onExited: item.bar?.hideTooltip(item)
-        onClicked: {
+        onClicked: event => {
           item.bar?.hideTooltip(item)
           if (item.key === "keyboard") Quickshell.execDetached(["umbriel", "msg", "keyboard-layout-next"])
-          else if (item.key === "media") root.player?.togglePlaying()
+          else if (item.key === "media" && event.button === Qt.RightButton) root.show("control", item.QsWindow.window.screen, item)
+          else if (item.key === "media") { if (root.player?.canTogglePlaying) root.player.togglePlaying() }
           else root.show(item.key === "battery" ? "control" : item.key, item.QsWindow.window.screen, item)
         }
         onWheel: wheel => {
@@ -252,6 +292,7 @@ ShellRoot {
           const result = {}
           for (const key of Object.keys(root.widgetNames))
             result["omarchy." + key] = { component: statusWidget }
+          result["omarchy.cava"] = { component: spectrumWidget }
           result["omarchy.active-window"] = { component: titleWidget }
           result["omarchy.tray"] = { component: trayWidget }
           result["omarchy.workspaces"] = { component: workspaceWidget }

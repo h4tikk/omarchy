@@ -387,3 +387,8 @@ config.place(ordered,"a","right",0)
 assert(ordered.left.length === 2 && ordered.right[0].size === 3, "insert before first widget without losing settings")
 config.place(ordered,"d","right",0)
 assert(ordered.right.map(e => e.id).join("") === "da", "move upward within a section")
+
+assert(new Set([0, .1, .3, .6, .9].map(config.wifiIcon)).size === 5, "Wi-Fi signal uses distinct levels including unknown")
+assert(config.wifiIcon(.25) !== config.wifiIcon(.26) && config.wifiIcon(2) === config.wifiIcon(1), "Wi-Fi threshold and upper bound")
+assert(config.nowPlaying({trackArtist:"Player", trackTitle:"Song"}) === "Player — Song", "include artist and track")
+assert(config.nowPlaying({trackArtist:"Player", trackTitle:"Player — Song"}) === "Player — Song", "avoid repeating the artist")

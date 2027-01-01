@@ -52,12 +52,13 @@ PipeWire, UPower, BlueZ, NetworkManager, MPRIS and a hardware backlight enable t
 
 ## Greeter
 
-[greeter/](greeter/) builds separately with `nix-build greeter`. Running `omarchy-greeter` without greetd shows a read-only preview. The [NixOS module](nix/greeter.nix) is optional. It starts the greeter under Cage and requires an explicit session command. Use it only when switching to greetd as the display manager.
+[greeter/](greeter/) builds separately with `nix-build greeter`. Running `omarchy-greeter` without greetd shows a read-only preview. The [NixOS module](nix/greeter.nix) is optional. It requires an explicit session command. The default compositor is Cage. Setting `output` uses a dedicated Sway configuration to keep only the chosen output active during login. If it is absent, the first active display is used. Use it only when switching to greetd as the display manager.
 
 ```nix
 services.omarchy-greeter = {
   enable = true;
-  session = [ "/run/current-system/sw/bin/umbriel" ];
+  output = "DP-1";
+  session = [ "/run/current-system/sw/bin/start-umbriel" ];
   theme = "Ink";
 };
 ```

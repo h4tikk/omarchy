@@ -124,7 +124,7 @@ ShellRoot {
     C.Color.foreground = palette.foreground
     C.Color.accent = palette.accent
     C.Color.loadShell("[bar]\nsize-horizontal = " + config.bar.height + "\nsize-vertical = " + config.bar.height)
-    C.Style.cornerRadius = 0
+    C.Style.cornerRadius = Math.max(0, Math.min(Math.floor(config.bar.height / 2), config.bar.radius || 0))
   }
   onConfigChanged: Qt.callLater(applyTheme)
   property real popupCenter: 0
@@ -335,7 +335,7 @@ ShellRoot {
       implicitWidth: Math.min(480, info.implicitWidth + 42)
       implicitHeight: info.height + 28
       color: "transparent"
-      Rectangle { anchors.fill: parent; color: C.Color.background; border.color: C.Color.accent }
+      Rectangle { anchors.fill: parent; radius: C.Style.cornerRadius; color: C.Color.background; border.color: C.Color.accent }
       Text {
         id: info
         font.family: C.Style.font.family

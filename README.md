@@ -24,7 +24,7 @@ The launcher uses Quickshell DesktopEntries. It does not interpret typed shell c
 
 ## Bar widgets
 
-Choose a continuous background, separate modules or a transparent panel in Appearance. The radius slider affects the bar, its modules and the active workspace. In the Widgets tab, click ↑ on a tile to share its background with the previous widget in the same column. Click again to separate them. Popups remain square.
+Choose a continuous background, separate modules or a transparent panel in Appearance. The radius slider affects the bar, its modules and the active workspace. In the Widgets tab, click ↑ on a tile to share its background with the previous widget in the same column. Click again to separate them. The launcher, menus and settings follow the same radius. Set it to zero for square corners.
 
 The media widget shows the current MPRIS artist and title. Left-click to pause or resume and right-click for track details and playback controls. The CAVA widget uses one shared spectrum for all monitors via PulseAudio or PipeWire's PulseAudio server. Remove the widget to stop the analyzer. The panel uses its own [CAVA configuration](default/cava.conf).
 

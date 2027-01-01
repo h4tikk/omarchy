@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic as Controls
 import Quickshell
 import Quickshell.Io
+import Quickshell.Widgets
 import qs.Commons as C
 
 ColumnLayout {
@@ -28,6 +29,7 @@ ColumnLayout {
       verticalAlignment: Text.AlignVCenter
     }
     background: Rectangle {
+      radius: Math.min(C.Style.cornerRadius, width / 2, height / 2)
       color: button.selected ? C.Color.accent : Qt.alpha(C.Color.foreground, button.hovered ? 0.18 : 0.08)
       border.color: button.visualFocus ? C.Color.accent : "transparent"
     }
@@ -62,6 +64,7 @@ ColumnLayout {
         Repeater {
           model: Object.keys(editor.host.themes)
           delegate: Rectangle {
+            radius: Math.min(C.Style.cornerRadius, width / 2, height / 2)
             id: paletteCard
             required property string modelData
             readonly property var swatch: editor.host.themes[modelData]
@@ -73,7 +76,7 @@ ColumnLayout {
             Column {
               anchors.centerIn: parent
               spacing: 10
-              Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 54; height: 6; color: parent.parent.swatch.accent }
+              Rectangle { radius: Math.min(3, C.Style.cornerRadius); anchors.horizontalCenter: parent.horizontalCenter; width: 54; height: 6; color: parent.parent.swatch.accent }
               Text { anchors.horizontalCenter: parent.horizontalCenter; text: parent.parent.modelData; color: parent.parent.swatch.foreground; font.family: C.Style.font.family; font.pixelSize: 14 }
             }
             MouseArea { anchors.fill: parent; onClicked: editor.host.save({ theme: paletteCard.modelData }) }
@@ -149,18 +152,24 @@ ColumnLayout {
           required property string modelData
           width: gallery.cellWidth
           height: gallery.cellHeight
-          Image {
-            id: thumbnail
+          ClippingRectangle {
             anchors.fill: parent
             anchors.margins: 6
-            source: editor.host.fileUrl(tile.modelData)
-            sourceSize: Qt.size(400, 250)
-            asynchronous: true
-            fillMode: Image.PreserveAspectCrop
-            clip: true
-            TapHandler { onTapped: if (thumbnail.status === Image.Ready) editor.host.save({ wallpaper: tile.modelData }) }
+            radius: Math.max(0, C.Style.cornerRadius - 4)
+            color: "transparent"
+            Image {
+              id: thumbnail
+              anchors.fill: parent
+              source: editor.host.fileUrl(tile.modelData)
+              sourceSize: Qt.size(400, 250)
+              asynchronous: true
+              fillMode: Image.PreserveAspectCrop
+              clip: true
+              TapHandler { onTapped: if (thumbnail.status === Image.Ready) editor.host.save({ wallpaper: tile.modelData }) }
+            }
           }
           Rectangle {
+            radius: Math.min(C.Style.cornerRadius, width / 2, height / 2)
             anchors.fill: parent
             anchors.margins: 2
             color: "transparent"

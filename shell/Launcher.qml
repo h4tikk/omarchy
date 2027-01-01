@@ -28,7 +28,7 @@ ColumnLayout {
     color: C.Color.foreground
     placeholderText: "Поиск приложений"
     placeholderTextColor: Qt.alpha(C.Color.foreground, 0.6)
-    background: Rectangle { color: "transparent"; border.color: C.Color.accent }
+    background: Rectangle { radius: C.Style.cornerRadius; color: "transparent"; border.color: C.Color.accent }
     focus: true
     Component.onCompleted: forceActiveFocus()
     Keys.onDownPressed: apps.incrementCurrentIndex()
@@ -54,6 +54,7 @@ ColumnLayout {
       visible: !apps.count
     }
     delegate: Rectangle {
+      radius: Math.min(C.Style.cornerRadius, width / 2, height / 2)
       id: row
       required property var modelData
       width: apps.width

@@ -50,11 +50,13 @@ PanelWindow {
       color: action.selected || action.hovered ? C.Color.background : C.Color.foreground
     }
     background: Rectangle {
+      radius: Math.min(C.Style.cornerRadius, width / 2, height / 2)
       color: action.selected || action.hovered ? C.Color.accent : Qt.alpha(C.Color.foreground, 0.09)
       border.color: action.visualFocus ? C.Color.accent : "transparent"
     }
   }
   Rectangle {
+    radius: Math.min(C.Style.cornerRadius, width / 2, height / 2)
     id: card
     readonly property string edge: host.config.bar.position || "top"
     readonly property bool vertical: edge === "left" || edge === "right"

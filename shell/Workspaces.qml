@@ -21,7 +21,7 @@ BarWidget {
         required property var modelData
         width: root.vertical ? Math.min(22, root.barSize - 8) : 23
         height: root.vertical ? 23 : Math.min(22, root.barSize - 8)
-        radius: Math.min(width / 2, height / 2, root.host.config.bar.radius ?? 6)
+        radius: Math.min(width / 2, height / 2, C.Style.cornerRadius)
         color: modelData.active ? C.Color.accent : "transparent"
         Text {
           anchors.centerIn: parent

@@ -19,7 +19,7 @@ Item {
   property var pluginRegistry: null
   property var barConfig: ({})
   readonly property bool modular: barConfig?.background === "modules"
-  readonly property int panelRadius: Math.max(0, Math.min(barSize / 2, barConfig?.radius || 0))
+  readonly property int panelRadius: Style.cornerRadius
   property var shell: null
   property var manifest: null
   QtObject {

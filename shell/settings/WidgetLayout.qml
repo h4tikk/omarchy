@@ -38,6 +38,7 @@ ColumnLayout {
     verticalAlignment: Text.AlignVCenter
   }
   component Tile: Rectangle {
+    radius: Math.min(C.Style.cornerRadius, width / 2, height / 2)
     id: tile
     required property string keyName
     property bool removable: true
@@ -72,6 +73,7 @@ ColumnLayout {
       }
     }
     Rectangle {
+      radius: Math.min(C.Style.cornerRadius, width / 2, height / 2)
       visible: tile.canJoin
       anchors.right: parent.right
       anchors.rightMargin: 28
@@ -109,6 +111,7 @@ ColumnLayout {
       id: lanes
       model: ["left", "center", "right"]
       delegate: Rectangle {
+        radius: Math.min(C.Style.cornerRadius, width / 2, height / 2)
         id: lane
         required property int index
         required property string modelData
@@ -156,6 +159,7 @@ ColumnLayout {
           Label { anchors.centerIn: parent; visible: !widgets.count; opacity: 0.6; text: "Перетащи сюда" }
         }
         Rectangle {
+          radius: Math.min(C.Style.cornerRadius, width / 2, height / 2)
           visible: lane.targeted
           color: C.Color.accent
           x: 6
@@ -184,6 +188,7 @@ ColumnLayout {
     }
   }
   Rectangle {
+    radius: Math.min(C.Style.cornerRadius, width / 2, height / 2)
     id: ghost
     parent: board.Window.window?.contentItem ?? null
     visible: board.moving !== "" && board.visible

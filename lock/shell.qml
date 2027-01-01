@@ -58,8 +58,8 @@ ShellRoot {
     onError: root.failed("Ошибка PAM")
     onCompleted: result => {
       if (result === PamResult.Success) {
-        session.unlock()
-        Qt.quit()
+        session.locked = false
+        Qt.callLater(() => Qt.quit())
       } else {
         root.failed("Повторите попытку")
       }

@@ -8,8 +8,9 @@ BarWidget {
   required property var host
   readonly property string output: root.QsWindow.window?.screen?.name || ""
   readonly property var spaces: host.workspaces.filter(w => w.output === output)
-  implicitWidth: root.vertical? barSize : grid.implicitWidth
-  implicitHeight: root.vertical? grid.implicitHeight : barSize
+  readonly property int inset: host.config.bar.background === "modules" ? 6 : 0
+  implicitWidth: root.vertical ? barSize : grid.implicitWidth + inset * 2
+  implicitHeight: root.vertical ? grid.implicitHeight + inset * 2 : barSize
   Grid {
     id: grid
     anchors.centerIn: parent
@@ -18,8 +19,9 @@ BarWidget {
       model: root.spaces
       delegate: Rectangle {
         required property var modelData
-        width: 23
-        height: 22
+        width: root.vertical ? Math.min(22, root.barSize - 8) : 23
+        height: root.vertical ? 23 : Math.min(22, root.barSize - 8)
+        radius: Math.min(width / 2, height / 2, root.host.config.bar.radius ?? 6)
         color: modelData.active ? C.Color.accent : "transparent"
         Text {
           anchors.centerIn: parent

@@ -7,12 +7,17 @@
   "bar": {
     "position": "top",
     "height": 32,
-    "radius": 0,
+    "radius": 9,
     "background": "opaque",
     "layout": {
       "left": ["launcher", "workspaces", "active-window"],
       "center": ["clock"],
-      "right": ["media", "cava", "tray", "keyboard", "audio", "network", "battery", "notifications", "control", "power"]
+      "right": [
+        "media", {"id": "cava", "joinPrevious": true}, "tray",
+        "keyboard", {"id": "audio", "joinPrevious": true}, {"id": "network", "joinPrevious": true},
+        {"id": "battery", "joinPrevious": true}, "notifications",
+        {"id": "control", "joinPrevious": true}, {"id": "power", "joinPrevious": true}
+      ]
     }
   }
 }

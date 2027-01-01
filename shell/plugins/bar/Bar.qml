@@ -2997,6 +2997,17 @@ Item {
     property var rowMemo: ({})
     readonly property var listRows: BarModel.sectionRows(keys, root.sectionSpacers(region, window), rowMemo)
 
+    readonly property var spans: {
+      if (!root.modular) return {}
+      const members = Object.create(null)
+      for (const slot of root.moduleSlots)
+        if (slot?.parent === moduleListRoot) members[slot.widgetKey] = slot
+      return BarModel.moduleSpans(listRows.map(row => {
+        const member = members[row.key]
+        return { key: row.key, length: member?.alongLength || 0,
+          joinPrevious: !!member?.entry?.joinPrevious && !root.barDragSource }
+      }))
+    }
     visible: listRows.length > 0
     flow: root.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
     rowSpacing: 0
@@ -3029,6 +3040,7 @@ Item {
           ModuleSlot {
             required property var modelData
             widgetKey: modelData.key
+            backgroundSpan: moduleListRoot.spans[widgetKey] || 0
             region: moduleListRoot.region
             trayHostRegion: moduleListRoot.trayHostRegion
             fixedEdge: BarModel.slotEdge(moduleListRoot.keys.length, moduleListRoot.keys.indexOf(modelData.key), moduleListRoot.fixedEdge, moduleListRoot.firstEdge, moduleListRoot.lastEdge)
@@ -3272,6 +3284,7 @@ Item {
   // takes the pointer: clicks, the open-panel mark, and drags.
   component ModuleSlot: Item {
     id: slot
+    property real backgroundSpan: 0
 
     property string widgetKey: ""
     property string region: ""
@@ -3397,9 +3410,11 @@ Item {
       clip: slot.dragSource || slot.removalPending
 
       Rectangle {
-        anchors.fill: parent
-        anchors.margins: 2
-        visible: root.modular && parent.width > 4 && parent.height > 4
+        x: 2
+        y: 2
+        width: Math.max(0, (root.vertical ? root.barSize : slot.backgroundSpan) - 4)
+        height: Math.max(0, (root.vertical ? slot.backgroundSpan : root.barSize) - 4)
+        visible: root.modular && slot.backgroundSpan > 4
         color: root.background
         radius: Math.min(root.panelRadius, width / 2, height / 2)
       }

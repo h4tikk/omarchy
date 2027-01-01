@@ -252,7 +252,7 @@ ShellRoot {
         visible: item.mediaText
         x: 28
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.min(implicitWidth, 270, Math.max(90, (item.QsWindow.window?.screen?.width || 1280) / 2 - 325))
+        width: Math.min(implicitWidth, 270, Math.max(0, (item.QsWindow.window?.screen?.width || 1280) / 2 - 350))
         font.family: C.Style.font.family
         font.pixelSize: 13
         color: item.bar?.barForeground ?? C.Color.foreground

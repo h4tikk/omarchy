@@ -41,13 +41,15 @@ ColumnLayout {
     id: tile
     required property string keyName
     property bool removable: true
+    property bool canJoin: false
+    property bool linked: false
     height: 30
     color: Qt.alpha(C.Color.foreground, dragArea.containsMouse ? 0.16 : 0.08)
     opacity: board.moving === keyName ? 0.4 : 1
     Label {
       anchors.fill: parent
       anchors.leftMargin: 8
-      anchors.rightMargin: tile.removable ? 28 : 6
+      anchors.rightMargin: tile.canJoin ? 55 : tile.removable ? 28 : 6
       text: "⠿  " + (board.host.widgetNames[tile.keyName] || tile.keyName)
     }
     MouseArea {
@@ -69,6 +71,24 @@ ColumnLayout {
         if (board.destination) board.host.place(key, board.destination, board.insertion)
       }
     }
+    Rectangle {
+      visible: tile.canJoin
+      anchors.right: parent.right
+      anchors.rightMargin: 28
+      anchors.verticalCenter: parent.verticalCenter
+      width: 25
+      height: 24
+      color: tile.linked ? C.Color.accent : Qt.alpha(C.Color.foreground, 0.1)
+      Label {
+        anchors.centerIn: parent
+        text: "↑"
+        color: tile.linked ? C.Color.background : C.Color.foreground
+      }
+      MouseArea {
+        anchors.fill: parent
+        onClicked: board.host.updateEntryInline("omarchy." + tile.keyName, { joinPrevious: !tile.linked })
+      }
+    }
     Label {
       visible: tile.removable
       anchors.right: parent.right
@@ -80,7 +100,7 @@ ColumnLayout {
     }
   }
 
-  Label { text: "Перетащи виджет в нужную позицию. Нажми ×, чтобы скрыть." }
+  Label { text: "Перетащи виджет.  ↑ Общий фон с предыдущим в режиме «Модули»   × Скрыть" }
   RowLayout {
     Layout.fillWidth: true
     Layout.fillHeight: true
@@ -127,6 +147,9 @@ ColumnLayout {
           Controls.ScrollBar.vertical: Controls.ScrollBar {}
           delegate: Tile {
             required property var modelData
+            required property int index
+            canJoin: index > 0
+            linked: !!modelData.joinPrevious
             width: widgets.width - 6
             keyName: modelData.id.slice(8)
           }

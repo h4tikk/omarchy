@@ -392,3 +392,9 @@ assert(new Set([0, .1, .3, .6, .9].map(config.wifiIcon)).size === 5, "Wi-Fi sign
 assert(config.wifiIcon(.25) !== config.wifiIcon(.26) && config.wifiIcon(2) === config.wifiIcon(1), "Wi-Fi threshold and upper bound")
 assert(config.nowPlaying({trackArtist:"Player", trackTitle:"Song"}) === "Player — Song", "include artist and track")
 assert(config.nowPlaying({trackArtist:"Player", trackTitle:"Player — Song"}) === "Player — Song", "avoid repeating the artist")
+
+assertDeepEqual(bar.moduleSpans([
+  {key:"a",length:30,joinPrevious:true}, {key:"b",length:0,joinPrevious:true},
+  {key:"c",length:24,joinPrevious:true}, {key:"d",length:0},
+  {key:"e",length:18,joinPrevious:true}, {key:"f",length:40}
+]), {a:54,e:18,f:40}, "merge visible neighbors and preserve boundaries when a group leader disappears")

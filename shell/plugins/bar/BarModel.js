@@ -426,6 +426,22 @@ function layoutWidgets(layout, memo) {
   return { sections: bySection, keys: Object.keys(next).sort(), entries: entries }
 }
 
+// A hidden member contributes no width. A hidden group leader still separates groups.
+function moduleSpans(rows) {
+  const spans = Object.create(null)
+  let leader = null
+  for (const row of rows) {
+    if (!row.joinPrevious) leader = null
+    if (!(row.length > 0)) continue
+    if (leader === null) {
+      leader = row.key
+      spans[leader] = 0
+    }
+    spans[leader] += row.length
+  }
+  return spans
+}
+
 // The rows a section's model shows: one per widget, under its key
 // (layoutWidgets), and a spacer before the widget at each index in `places`,
 // or after the last for the section's length. A row holds nothing but its
@@ -728,6 +744,7 @@ function barSizeFor(sizes, screenName, fallback) {
 
 if (typeof module !== "undefined") {
   module.exports = {
+    moduleSpans: moduleSpans,
     barSizeFor: barSizeFor,
     centerBesideRight: centerBesideRight,
     notchSpan: notchSpan,

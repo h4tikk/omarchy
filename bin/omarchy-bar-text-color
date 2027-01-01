@@ -1,7 +1,5 @@
 #!/bin/bash
 
-# omarchy:summary=Choose a legible transparent bar text color
-# omarchy:hidden=true
 
 set -e
 
@@ -57,17 +55,12 @@ screen_width=${BASH_REMATCH[1]}
 screen_height=${BASH_REMATCH[2]}
 ((screen_width > 0 && screen_height > 0 && bar_size > 0)) || fallback
 
-# Sample on a canvas no wider than 1920 px; a 6K or 8K screen would otherwise
-# add a full-size intermediate image.
 if ((screen_width > 1920)); then
   screen_height=$(((screen_height * 1920 + screen_width - 1) / screen_width))
   bar_size=$(((bar_size * 1920 + screen_width - 1) / screen_width))
   screen_width=1920
 fi
 
-# Choose prime sample counts coprime to the strip dimensions so periodic fine
-# stripes (such as 1px or 2px alternating columns/rows on 1920x1080) cannot
-# alias onto a single stripe phase.
 coprime_major() {
   local length=$1
   if ((length <= 239)); then
@@ -115,32 +108,7 @@ right)
   ;;
 esac
 
-# Sample the first frame only. Without the selector a video background makes
-# ImageMagick decode the whole file and emit one value per frame, and the match
-# below then fails into the fallback colour. Let JPEG decode at about canvas size
-# and box-scale to the canvas, so a 6K or 8K photo fits the limit without a
-# second full-size resize buffer. Do not let an oversized image spill its pixel
-# cache into a memory map or /tmp (a tmpfs on Omarchy); fall back to the
-# configured text color when the bounded sample cannot finish cheaply.
-#
-# Point-sample a prime grid coprime to the strip dimensions rather than averaging
-# it into coarse tiles: averaging smears high-frequency stippling and crosshatching
-# (dark ink beside bright paper) into a false mid-tone that looks readable on
-# paper but buries glyphs in the live bar, while coprime dimensions keep fine
-# stripes from aliasing onto one phase. Lay a soft mist behind the strip if
-# neither theme colour can hold 2.2:1 across 90% of the strip (severe glare or
-# stipple), or if the strip is broadly low-contrast (under 3.2:1 on the worst
-# 10% and under WCAG AA 4.5:1 across half the bar).
-#
-# The strip as a whole can pass while a small busy patch sits right behind a
-# widget (stars under the clock). With --spans (start-end fractions along the
-# bar, comma separated) each stretch that holds widgets is checked on its own
-# too, in windows about a clock wide, for speckle: samples where the chosen
-# colour falls under 2.3:1 that have readable wallpaper both beside and above or
-# below them. Stars and bright photo detail are ragged that way and break up
-# glyphs; a flat block of colour or a smooth gradient is not, and text over
-# one stays legible at a low contrast, so those stay clear. Mist once speckle
-# makes up 3% of a window. A patch between the widgets counts for nothing.
+
 samples=$(MAGICK_MEMORY_LIMIT=512MiB \
   MAGICK_MAP_LIMIT=0 \
   MAGICK_DISK_LIMIT=0 \

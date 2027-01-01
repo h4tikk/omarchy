@@ -173,22 +173,18 @@ PopupWindow {
     padding: root.padding
     radius: Style.cornerRadius
 
-    // Grows out of the bar from just under full size as it fades in, as the
-    // keyboard panels do, and goes in two thirds of the time.
     property real shown: root.open ? 1 : 0
     Behavior on shown {
       id: showing
       NumberAnimation {
-        duration: Style.duration(showing.targetValue > 0 ? 180 : 120)
+        duration: Style.panelDuration(showing.targetValue > 0)
         easing.type: Easing.Bezier
         easing.bezierCurve: Style.easeOut
       }
     }
     opacity: shown
-    scale: 0.97 + 0.03 * shown
-    transformOrigin: !root.bar || root.bar.position === "top" ? Item.Top
-      : root.bar.position === "bottom" ? Item.Bottom
-      : root.bar.position === "left" ? Item.Left : Item.Right
+    readonly property point offset: Style.edgeOffset(root.bar?.position || "top", 32, shown)
+    transform: Translate { x: card.offset.x; y: card.offset.y }
 
     Item {
       id: contentHolder

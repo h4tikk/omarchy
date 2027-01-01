@@ -17,10 +17,37 @@ PanelWindow {
   anchors { top: true; bottom: true; left: true; right: true }
   exclusionMode: ExclusionMode.Ignore
   WlrLayershell.layer: WlrLayer.Overlay
-  WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+  WlrLayershell.keyboardFocus: host.page ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
   WlrLayershell.namespace: "omarchy-dashboard"
   color: "transparent"
-  readonly property string page: host.page
+  readonly property string page: host.displayedPage
+  property real reveal: 0
+  function transition() {
+    const opening = host.page !== ""
+    slide.stop()
+    slide.to = opening ? 1 : 0
+    slide.duration = C.Style.panelDuration(opening)
+    if (!slide.duration || reveal === slide.to) {
+      reveal = slide.to
+      finish()
+    } else slide.start()
+  }
+  function finish() {
+    if (!host.page && reveal === 0) host.displayedPage = ""
+  }
+  Component.onCompleted: transition()
+  Connections {
+    target: win.host
+    function onPageChanged() { win.transition() }
+  }
+  NumberAnimation {
+    id: slide
+    target: win
+    property: "reveal"
+    easing.type: Easing.Bezier
+    easing.bezierCurve: C.Style.easeOut
+    onFinished: win.finish()
+  }
   property string pending: ""
   readonly property var titles: ({audio:"Звук", network:"Сеть", launcher:"Приложения", control:"Управление", power:"Питание", notifications:"Уведомления", clock:"Календарь", settings:"Панель и обои"})
   onPageChanged: pending = ""
@@ -55,54 +82,66 @@ PanelWindow {
       border.color: action.visualFocus ? C.Color.accent : "transparent"
     }
   }
-  Rectangle {
-    radius: Math.min(C.Style.cornerRadius, width / 2, height / 2)
-    id: card
-    readonly property string edge: host.config.bar.position || "top"
-    readonly property bool vertical: edge === "left" || edge === "right"
-    readonly property int inset: host.config.bar.height + 6
-    function aligned(length, size) {
-      return Math.round(Math.max(6, Math.min(host.popupCenter - size / 2, length - size - 6)))
-    }
-    width: Math.min(win.width - (vertical ? inset : 6) - 6, win.page === "settings" ? 760 : 500)
-    readonly property int preferredHeight: {
-      switch (win.page) {
-      case "audio":
-      case "network":
-      case "control": return Math.min(540, Math.ceil(body.item?.contentHeight || 0) + 108)
-      case "power": return Quickshell.env("XDG_SESSION_ID") ? 300 : 252
-      case "clock": return 410
-      default: return 540
+  Item {
+    anchors.fill: parent
+    anchors.topMargin: card.edge === "top" ? host.config.bar.height : 0
+    anchors.bottomMargin: card.edge === "bottom" ? host.config.bar.height : 0
+    anchors.leftMargin: card.edge === "left" ? host.config.bar.height : 0
+    anchors.rightMargin: card.edge === "right" ? host.config.bar.height : 0
+    clip: true
+    Rectangle {
+      radius: Math.min(C.Style.cornerRadius, width / 2, height / 2)
+      id: card
+      enabled: !!win.host.page
+      readonly property point offset: C.Style.edgeOffset(edge, (vertical ? width : height) + 6, win.reveal)
+      transform: Translate { x: card.offset.x; y: card.offset.y }
+      readonly property string edge: host.config.bar.position || "top"
+      readonly property bool vertical: edge === "left" || edge === "right"
+      readonly property int inset: host.config.bar.height + 6
+      function aligned(length, size) {
+        return Math.round(Math.max(6, Math.min(host.popupCenter - size / 2, length - size - 6)))
       }
-    }
-    height: Math.min(win.height - (vertical ? 6 : inset) - 6, preferredHeight)
-    x: vertical ? (edge === "left" ? inset : win.width - width - inset) : aligned(win.width, width)
-    y: vertical ? aligned(win.height, height) : (edge === "top" ? inset : win.height - height - inset)
-    color: C.Color.background
-    border.color: Qt.alpha(C.Color.foreground, 0.15)
-    MouseArea { anchors.fill: parent }
-    ColumnLayout {
-      anchors.fill: parent
-      anchors.margins: 22
-      spacing: 15
-      RowLayout {
-        Label { text: win.titles[win.page] || ""; font.family: C.Style.font.family; font.pixelSize: 18; font.bold: true; Layout.fillWidth: true }
-        Action { text: "×"; onClicked: win.closePanel() }
+      width: Math.min(win.width - (vertical ? inset : 6) - 6, win.page === "settings" ? 800 : 500)
+      readonly property int preferredHeight: {
+        switch (win.page) {
+        case "settings": return 620
+        case "audio":
+        case "network":
+        case "control": return Math.min(540, Math.ceil(body.item?.contentHeight || 0) + 108)
+        case "power": return Quickshell.env("XDG_SESSION_ID") ? 300 : 252
+        case "clock": return 410
+        default: return 540
+        }
       }
-      Loader {
-        id: body
-        Layout.fillHeight: true
-        Layout.fillWidth: true
-        sourceComponent: {
-          switch (win.page) {
-          case "audio": return audioPage
-          case "network": return networkPage
-          case "launcher": return appsPage
-          case "power": return power
-          case "clock": return calendar
-          case "settings": return appearance
-          case "notifications": return notifications
-          default: return control
+      height: Math.min(win.height - (vertical ? 6 : inset) - 6, preferredHeight)
+      x: vertical ? (edge === "left" ? 6 : parent.width - width - 6) : aligned(win.width, width)
+      y: vertical ? aligned(win.height, height) : (edge === "top" ? 6 : parent.height - height - 6)
+      color: C.Color.background
+      border.color: Qt.alpha(C.Color.foreground, 0.15)
+      MouseArea { anchors.fill: parent }
+      ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 22
+        spacing: 15
+        RowLayout {
+          Label { text: win.titles[win.page] || ""; font.family: C.Style.font.family; font.pixelSize: 18; font.bold: true; Layout.fillWidth: true }
+          Action { text: "×"; onClicked: win.closePanel() }
+        }
+        Loader {
+          id: body
+          Layout.fillHeight: true
+          Layout.fillWidth: true
+          sourceComponent: {
+            switch (win.page) {
+            case "audio": return audioPage
+            case "network": return networkPage
+            case "launcher": return appsPage
+            case "power": return power
+            case "clock": return calendar
+            case "settings": return appearance
+            case "notifications": return notifications
+            default: return control
+            }
           }
         }
       }

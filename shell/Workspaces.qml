@@ -7,7 +7,8 @@ BarWidget {
   id: root
   required property var host
   readonly property string output: root.QsWindow.window?.screen?.name || ""
-  readonly property var spaces: host.workspaces.filter(w => w.output === output)
+  readonly property var spaces: host.workspaces.filter(w => w.output === output
+    && (host.config.bar.hideEmpty !== true || w.active || w.occupied))
   readonly property int inset: host.config.bar.background === "modules" ? 6 : 0
   implicitWidth: root.vertical ? barSize : grid.implicitWidth + inset * 2
   implicitHeight: root.vertical ? grid.implicitHeight + inset * 2 : barSize
@@ -26,7 +27,7 @@ BarWidget {
         Text {
           anchors.centerIn: parent
           font.family: C.Style.font.family
-          font.pixelSize: 13
+          font.pixelSize: Math.min(root.host.textSize - 1, parent.height - 4)
           text: parent.modelData.index
           color: parent.modelData.active ? C.Color.background : (root.bar?.barForeground ?? C.Color.foreground)
           opacity: parent.modelData.occupied || parent.modelData.active || mouse.containsMouse ? 1 : 0.48

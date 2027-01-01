@@ -33,12 +33,16 @@ ShellRoot {
   readonly property bool sessionLocked: false
   readonly property var appLibrary: null
   property string page: ""
+  property string displayedPage: ""
+  onPageChanged: if (page) displayedPage = page
   property var target: null
   property var history: []
   property string toast: ""
   property string osd: ""
   property var workspaces: []
   property string keyboard: ""
+  readonly property int textSize: config?.bar.textSize ?? 14
+  readonly property int iconSize: config?.bar.iconSize ?? 15
   readonly property bool umbriel: (Quickshell.env("XDG_CURRENT_DESKTOP") || "").toLowerCase().split(":").includes("umbriel")
   readonly property var sink: Pipewire.defaultAudioSink
   readonly property var mic: Pipewire.defaultAudioSource
@@ -124,6 +128,7 @@ ShellRoot {
     C.Color.foreground = palette.foreground
     C.Color.accent = palette.accent
     C.Color.loadShell("[bar]\nsize-horizontal = " + config.bar.height + "\nsize-vertical = " + config.bar.height)
+    C.Style.panelMotion = Math.max(0, Math.min(280, config.bar.motion ?? 200))
     C.Style.cornerRadius = Math.max(0, Math.min(Math.floor(config.bar.height / 2), config.bar.radius || 0))
   }
   onConfigChanged: Qt.callLater(applyTheme)
@@ -171,7 +176,7 @@ ShellRoot {
       }
     }
   }
-  SystemClock { id: clock; precision: SystemClock.Minutes }
+  SystemClock { id: clock; precision: root.config?.bar.seconds ? SystemClock.Seconds : SystemClock.Minutes }
   PwObjectTracker { objects: [root.sink, root.mic].filter(Boolean) }
   Connections {
     target: root.sink?.audio ?? null
@@ -204,7 +209,7 @@ ShellRoot {
       readonly property string label: {
         switch (key) {
         case "launcher": return root.distroIcon
-        case "clock": return Qt.formatDateTime(clock.date, vertical ? "HH\nmm" : "HH:mm")
+        case "clock": return Qt.formatDateTime(clock.date, vertical ? "HH\nmm" : (root.config.bar.date ? "dd.MM  " : "") + (root.config.bar.seconds ? "HH:mm:ss" : "HH:mm"))
         case "keyboard": return root.keyboard
         case "media": return root.player ? (root.player.isPlaying ? "\uf04c" : "\uf04b") : ""
         case "audio": return !root.sink || root.sink.audio?.muted ? "\uf026" : "\uf028"
@@ -232,7 +237,7 @@ ShellRoot {
       }
       Accessible.name: hint
       onHintChanged: if (tooltipHovered) bar?.showTooltip(item, hint)
-      readonly property bool mediaText: key === "media" && !vertical && root.track !== ""
+      readonly property bool mediaText: key === "media" && !vertical && root.config.bar.mediaText !== false && root.track !== ""
       implicitWidth: visible ? (vertical ? barSize : key === "clock" ? text.implicitWidth + 16 : mediaText ? 38 + song.width : 30) : 0
       implicitHeight: visible ? (vertical && key !== "clock" ? 30 : barSize) : 0
       Text {
@@ -241,7 +246,7 @@ ShellRoot {
         x: item.mediaText ? 10 : Math.round((parent.width - width) / 2)
         color: !item.bar?.transparent && (mouse.containsMouse || item.key === "launcher")
           ? C.Color.accent : (item.bar?.barForeground ?? C.Color.foreground)
-        font.pixelSize: item.key === "keyboard" ? 14 : item.key === "clock" ? (item.vertical ? 11 : 14) : item.key === "launcher" ? 18 : 15
+        font.pixelSize: item.key === "keyboard" ? root.textSize : item.key === "clock" ? (item.vertical ? 11 : root.textSize) : item.key === "launcher" ? root.iconSize + 3 : root.iconSize
         font.family: item.key === "clock" || item.key === "keyboard" ? C.Style.font.family : symbols.name
         horizontalAlignment: Text.AlignHCenter
         text: item.label
@@ -254,7 +259,7 @@ ShellRoot {
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(implicitWidth, 270, Math.max(0, (item.QsWindow.window?.screen?.width || 1280) / 2 - 350))
         font.family: C.Style.font.family
-        font.pixelSize: 13
+        font.pixelSize: root.textSize - 1
         color: item.bar?.barForeground ?? C.Color.foreground
         text: root.track
         textFormat: Text.PlainText
@@ -322,7 +327,7 @@ ShellRoot {
     }
   }
   LazyLoader {
-    active: root.ready && root.page !== ""
+    active: root.ready && root.displayedPage !== ""
     component: Dashboard { host: root }
   }
   LazyLoader {

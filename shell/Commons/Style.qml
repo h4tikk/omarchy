@@ -8,21 +8,18 @@ QtObject {
   id: root
 
   property int cornerRadius: 0
+  property int panelMotion: 200
+  function panelDuration(opening) {
+    return duration(opening ? panelMotion : Math.round(panelMotion * 0.65))
+  }
+  function edgeOffset(edge, distance, progress) {
+    const delta = Math.round(distance * (1 - progress))
+    return Qt.point(edge === "left" ? -delta : edge === "right" ? delta : 0,
+                    edge === "top" ? -delta : edge === "bottom" ? delta : 0)
+  }
   property real cornerRoundingPower: 2
   property int gapsOut: 5
 
-  // ---------------------------------------------------------- state tokens
-  //
-  // Shared interactive-state tokens for every reusable surface in the kit.
-  // The vocabulary:
-  //   normal       — idle control chrome
-  //   hover-cursor — mouse hover OR panel keyboard cursor (`hasCursor`)
-  //   selected     — persistent chosen/current state
-  //   focus        — actual Qt activeFocus, defaulting to hover-cursor
-  //
-  // Each state has a color token plus fill/border alphas. Color tokens
-  // may be palette roles (`foreground`, `accent`, `urgent`, `background`)
-  // or hex colors. Set a state's border width to 0 to drop that border.
   property var styleOverrides: ({})
 
   function styleRawNum(key) {
@@ -47,8 +44,6 @@ QtObject {
     return v.length > 0 ? v : fallback
   }
 
-  // Touchpad deltas reach shell layers already scaled by the compositor's touchpad
-  // scroll_factor, without the per-window boost terminals get; 3.0 feels like foot at 1.5.
   readonly property real touchpadScrollFactor: 3.0
 
   readonly property string normalColorToken: styleString("normal-color", "foreground")
@@ -147,10 +142,6 @@ QtObject {
   function selectedBorderFor(foreground, accent, urgent) { return Util.alpha(selectedStateColor(foreground, accent, urgent), selectedBorderAlpha) }
   function focusBorderFor(foreground, accent, urgent) { return Util.alpha(focusStateColor(foreground, accent, urgent), focusBorderAlpha) }
 
-  // Composite helpers for the focus > hover > normal priority chain used by
-  // every form control surface (TextField, NumberField, Dropdown, Toggle,
-  // etc.). Saves callers from re-writing the three-line ternary ladder for
-  // fill / border / border-width on every Rectangle background.
   function controlFill(focused, hot, foreground, accent) {
     if (focused) return focusFillFor(foreground, accent)
     if (hot) return hoverFillFor(foreground, accent)
@@ -169,7 +160,6 @@ QtObject {
     return normalBorderWidth
   }
 
-  // Convenience colors resolved against the foundational palette.
   readonly property color normalFill: normalFillFor(Commons.Color.foreground, Commons.Color.accent, Commons.Color.urgent)
   readonly property color hoverFill: hoverFillFor(Commons.Color.foreground, Commons.Color.accent, Commons.Color.urgent)
   readonly property color selectedFill: selectedFillFor(Commons.Color.foreground, Commons.Color.accent, Commons.Color.urgent)
@@ -182,13 +172,6 @@ QtObject {
   readonly property color selectedAccentFill: Util.alpha(Commons.Color.accent, selectedFillAlpha)
   readonly property color selectionFill: selectionFillFor(Commons.Color.foreground, Commons.Color.accent, Commons.Color.urgent)
 
-  // ---------------------------------------------------------- spacing
-  //
-  // The spacing scale is the shell equivalent of rem for margins, gaps,
-  // and padding. Components keep their existing proportions by asking for
-  // the old pixel value through `Style.space(px)` (or `spaceReal(px)` for
-  // fractional geometry); themes can make the shell denser or roomier
-  // with `[spacing] scale`, or pin individual tokens.
   property real spacingScale: 1.0
   property bool spacingScaleWithFont: true
   property var spacingOverrides: ({})
@@ -244,9 +227,6 @@ QtObject {
     readonly property int popupPadding: root.spacingToken("popup-padding", 14)
   }
 
-  // Room a panel hero's icon takes before its title. Glyphs differ in width
-  // (Bluetooth's is half of Audio's), so the title is set past this slot and
-  // not past the glyph, and lands at the same spot in every panel.
   readonly property int heroIconSlot: Math.round(font.display * 7 / 6)
   function heroTitleInset(iconWidth) {
     return space(14) + Math.max(0, heroIconSlot - iconWidth)
@@ -254,8 +234,6 @@ QtObject {
 
   property string fontFamily: "monospace"
 
-  // Fonts a theme brings in its fonts folder: `file` in [font], which `family`
-  // names, and `icon-file` in [bar], with drawings of its own for the bar's icons.
   property FontLoader themeFont: FontLoader {}
   property FontLoader themeIcons: FontLoader {}
 
@@ -308,7 +286,7 @@ QtObject {
     readonly property string family: root.fontFamily
     readonly property string resolvedFamily: root.resolvedFontFamily
     readonly property string menuFamily: root.menuFontFamily
-    // Notifications read as prose, in a theme with no lettering of its own.
+
     readonly property string proseFamily: root.fontFamily === "monospace" ? "Liberation Sans" : root.fontFamily
     readonly property int baseSize: root.fontBaseSize
 
@@ -323,28 +301,23 @@ QtObject {
 
     readonly property int iconSmall:    root.fontToken("icon-small",    bodySmall)
     readonly property int icon:         root.fontToken("icon",          title)
-    readonly property int iconLarge:    root.fontToken("icon-large",    root.fontPx(1.5))     // 18
+    readonly property int iconLarge:    root.fontToken("icon-large",    root.fontPx(1.5))     
   }
 
   readonly property QtObject bar: QtObject {
     readonly property int sizeHorizontal: root.barToken("size-horizontal", 26)
     readonly property int sizeVertical:   root.barToken("size-vertical",   28)
-    // How far the bar's color is carried on around the desktop.
     readonly property int frame: Math.max(0, Math.min(128, root.barOverrides["frame"] || 0))
-    // Calibrated notch cutout height in logical px, for panels whose real
-    // cutout differs from the derived default (see BarModel.notchHeight).
-    // 0 means derive it. Physical alignment, so it never scales with font.
     readonly property int notchHeight: {
       var v = Number(root.barOverrides["notch-height"])
       return (isFinite(v) && v > 0) ? Math.round(v) : 0
     }
-    // Calibrated notch cutout width in logical px, for panels the platform
-    // describes without one or with a wrong one (see BarModel.notchSpan).
-    // 0 means take the description's. Physical alignment, like notchHeight.
+
     readonly property int notchWidth: {
       var v = Number(root.barOverrides["notch-width"])
       return (isFinite(v) && v > 0) ? Math.round(v) : 0
     }
+
     readonly property int iconSlot:       root.barToken("icon-slot",       27)
     readonly property int iconCanvas:     root.barToken("icon-canvas",     16)
     readonly property int iconFont:       root.barToken("icon-font",       13)
@@ -360,15 +333,10 @@ QtObject {
     return reduceMotion ? 0 : ms
   }
 
-  // A strong ease-out, for anything appearing or moving in answer to the
-  // pointer: it starts at once and settles without a bounce.
   readonly property var easeOut: [0.23, 1.0, 0.32, 1.0, 1.0, 1.0]
 
   property bool fontResolvePending: false
 
-  // Pull typography, bar dimensions, state tokens, and spacing out of the
-  // shell.toml dict that Color already parsed. Called by Commons.Color.loadShell so
-  // a single parse pass feeds both singletons.
   function applyShellValues(values) {
     var fontOut = {}
     var barOut = {}
@@ -418,14 +386,10 @@ QtObject {
           else spacingOut[key] = fval
         }
       } else if (section === "controls" || section === "style") {
-        // Strings are passed through; styleRawNum/styleString coerce on read.
-        // [style] is the legacy name for [controls].
         styleOut[key] = raw
       }
     }
-    // Keep only a 1px sanity floor. Per-token overrides aren't clamped
-    // either — a theme that wants display-large = 64 should be allowed to
-    // ship it.
+
     if (!isFinite(nextBase) || nextBase < 1) nextBase = 1
     if (!isFinite(nextSpacingScale) || nextSpacingScale < 0) nextSpacingScale = 1.0
     spacingScale = nextSpacingScale

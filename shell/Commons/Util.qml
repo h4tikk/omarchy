@@ -2,13 +2,9 @@ pragma Singleton
 import Quickshell
 import QtQuick
 
-// Shared utility helpers used across plugins. Pure functions only — no
-// state. Anything stateful belongs on Color, Style, or a service.
 QtObject {
   id: root
 
-  // Manual click forwarding must honor the same clipping as Qt's hit test.
-  // Collapsed drawers keep their children laid out beyond the visible edge.
   function itemContainsPoint(target, source, x, y) {
     if (!target || !target.contains(target.mapFromItem(source, x, y))) return false
     for (var item = target; item; item = item.parent) {
@@ -28,8 +24,6 @@ QtObject {
     return Array.isArray(value) ? value.filter(isPlainObject) : []
   }
 
-  // Where something goes in an area by its { position, offset }: a corner, a side
-  // or the center, the offset counted inward from the edges it hangs from.
   function placed(spec, width, height, area) {
     var at = String(spec.position || "center")
     var across = (Number(spec.offset?.[0]) || 0) * Style.effectiveSpacingScale
@@ -39,10 +33,6 @@ QtObject {
     return Qt.point(Math.round(x), Math.round(y))
   }
 
-  // Of several colors, the one that stands out most from the wallpaper behind an
-  // item. `shades` is a small picture of it, { columns, rows, light }, each
-  // light a luminance, and it covers the area as the wallpaper does. The first
-  // color holds until there is one.
   function standout(colors, shades, item, area) {
     if (colors.length < 2 || !shades || !(area.width > 0 && area.height > 0)) return colors[0]
     var cell = Math.max(area.width / shades.columns, area.height / shades.rows)
@@ -70,9 +60,6 @@ QtObject {
   }
 
   function wheelSteps(accumulator, delta) {
-    // Some mouse/compositor combinations scale a single notch well beyond
-    // Qt's conventional 120 units. Keep one event to one step while still
-    // accumulating the smaller deltas emitted by touchpads.
     delta = Math.max(-120, Math.min(120, delta))
     if (accumulator * delta < 0) accumulator = 0
     var total = accumulator + delta
@@ -91,13 +78,10 @@ QtObject {
     event.accepted = true
   }
 
-  // The color a share t of the way from a to b, alpha included.
   function mix(a, b, t) {
     return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t)
   }
 
-  // Compose a base color with an opacity. Accepts a color object or a hex
-  // string; null/undefined yields transparent black at the requested alpha.
   function alpha(c, opacity) {
     var a = clampAlpha(opacity)
     if (!c) return Qt.rgba(0, 0, 0, a)
@@ -105,7 +89,6 @@ QtObject {
     return Qt.rgba(c.r, c.g, c.b, a)
   }
 
-  // Relative luminance (WCAG) of a Qt color, in 0..1.
   function luminance(color) {
     if (!color) return 0
     function channel(value) {
@@ -116,8 +99,6 @@ QtObject {
     return 0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b)
   }
 
-  // file:// URL with each path segment percent-encoded so spaces and
-  // special chars in user paths don't break Image.source.
   function fileUrl(path) {
     if (!path) return ""
     return "file://" + String(path).split("/").map(encodeURIComponent).join("/")
@@ -127,8 +108,6 @@ QtObject {
     return /\.(mp4|m4v|mov|webm|mkv|avi)$/i.test(String(path || ""))
   }
 
-  // Single-quote a string for bash. The replace handles embedded single
-  // quotes by closing, escaping, and re-opening the literal.
   function shellQuote(value) {
     return "'" + String(value || "").replace(/'/g, "'\\''") + "'"
   }
@@ -152,20 +131,10 @@ QtObject {
     Quickshell.execDetached(childEnvPrefix().concat(["bash", "-lc", command]))
   }
 
-  // Run an argv vector without a shell interpreting it: the constant `exec "$@"`
-  // means the args only ever land in positional parameters, which bash expands
-  // without re-tokenizing — so untrusted data ($(id), a filename) stays literal.
-  // The login shell (-l) keeps the PATH/session env GUI targets (omasnap, omaview,
-  // xdg-open) need. Scrub MALLOC_CONF and restore QT_QPA_PLATFORMTHEME / portal
-  // settings so shell-only overrides never leak into launched apps. Prefer this
-  // over execDetached for anything built from input.
   function execArgv(argv) {
     Quickshell.execDetached(childEnvPrefix().concat(["bash", "-lc", 'exec "$@"', "bash"]).concat(argv))
   }
 
-  // A notification from the shell's own code, handed to the notification
-  // service in-process: "low", "normal" (the default) or "critical". The
-  // command stands in only when that service isn't running here.
   function notify(summary, body, urgency) {
     var level = urgency || "normal"
     if (IpcRegistry.call("notifications", "notify", [summary, body || "", level]).ran) return
@@ -180,8 +149,6 @@ QtObject {
     return String(id || "")
   }
 
-  // Best-effort RFC 4648 base64 -> UTF-8 decode. Returns "" on parse failure
-  // rather than surfacing garbage downstream.
   function decodeBase64(value) {
     var s = String(value || "").replace(/[\t\n\f\r ]+/g, "")
     if (!s) return ""
@@ -238,9 +205,6 @@ QtObject {
     return JSON.parse(JSON.stringify(value === undefined ? null : value))
   }
 
-  // Parse the last line of a custom-module / indicator process output as
-  // waybar-style JSON ({text, class, tooltip, ...}). Falls back to {text: raw}
-  // when the output isn't JSON, and {} for empty output.
   function parseModuleJson(raw) {
     var text = String(raw || "").trim()
     if (!text) return {}
@@ -252,16 +216,6 @@ QtObject {
     }
   }
 
-  // Standard Qt text-editing keys shared by every searchable panel's filter:
-  //   Backspace       delete previous character
-  //   Ctrl+Backspace  delete previous word (Qt DeleteStartOfWord)
-  //   Ctrl+U          clear the whole field
-  // True only when the event would actually change the text, so an empty
-  // filter never swallows the key — panels keep their own empty-filter
-  // fallbacks (e.g. menu back-navigation) in later branches.
-  // The arrow a horizontal key press means along the reading direction: in a
-  // right-to-left layout, mirrored, Left moves forward and Right back. With
-  // vim set, h and l count as Left and Right too.
   function readingKey(event, vim) {
     var key = event.key
     if (vim && (key === Qt.Key_H || event.text === "h")) key = Qt.Key_Left
@@ -275,24 +229,21 @@ QtObject {
 
   function editsFilter(event, text) {
     if (!text) return false
-    // Alt/Meta-modified sequences belong to other shortcuts — never edit here.
+   
     if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return false
-    if (event.key === Qt.Key_U)                     // Ctrl+U only (not Ctrl+Shift+U → Unicode input)
+
+    if (event.key === Qt.Key_U) 
       return event.modifiers === Qt.ControlModifier
-    return event.key === Qt.Key_Backspace           // plain, Shift, or Ctrl Backspace
+    return event.key === Qt.Key_Backspace 
   }
 
-  // New filter text after applying an edit key. Assumes editsFilter(event, text).
   function editedFilter(event, text) {
-    if (event.key === Qt.Key_U) return ""                        // Ctrl+U: clear
-    if (event.modifiers & Qt.ControlModifier)                    // Ctrl+Backspace: word
+    if (event.key === Qt.Key_U) return ""                        
+    if (event.modifiers & Qt.ControlModifier) 
       return text.replace(/\s+$/, "").replace(/\S+$/, "")
-    return text.slice(0, -1)                                     // Backspace: char
+    return text.slice(0, -1)
   }
 
-  // Layout normalization shared by bar config consumers
-  // so the two never drift. Entries are deep-cloned to decouple from the
-  // input config; consumers can mutate without leaking back to shell.json.
   function normalizeLayoutEntry(entry) {
     if (typeof entry === "string") return { id: canonicalWidgetId(entry) }
     if (isPlainObject(entry) && entry.id) {
@@ -313,9 +264,6 @@ QtObject {
     return out
   }
 
-  // The bar's sections in the order they run along it, and tray, drawn
-  // inside the tray's drawer. The center box sits in the middle of the bar;
-  // centerBegin and centerEnd hang off its two edges.
   readonly property var barSections: ["left", "centerBegin", "center", "centerEnd", "right", "tray"]
 
   function normalizeLayout(layout) {

@@ -40,9 +40,6 @@ function requireFromRoot(relativePath) {
 const fs = require('fs')
 const bar = requireFromRoot('shell/plugins/bar/BarModel.js')
 
-// A widget's slot can be on the bar without being drawn (hidden by the
-// widget, or folded away by a drag), so panel routing has to pick the one
-// that is actually on screen, whichever registered first.
 const drawn = { moduleName: 'omarchy.clock', visible: true, width: 28, height: 81 }
 const undrawn = { moduleName: 'omarchy.clock', visible: true, width: 0, height: 26 }
 assertEqual(bar.isDrawnSlot(drawn), true, 'bar recognises a drawn slot')
@@ -53,8 +50,6 @@ assertEqual(bar.pickDrawnSlot([undrawn]), undrawn, 'bar falls back to an undrawn
 assertEqual(bar.pickDrawnSlot([]), null, 'bar reports no slot when there are none')
 assertEqual(bar.pickDrawnSlot(null), null, 'bar tolerates a missing slot list')
 
-// A described cutoutWidth, or a calibrated [bar] notch-width, splits the center
-// sections around the notch instead of moving them beside the right one.
 const mode = (width, height) => ({ width, height })
 const wide = bar.parseCutouts(JSON.stringify({ panels: [
   { connector: 'eDP', width: 3024, height: 1964, top: 64, cutoutWidth: 370 },
@@ -93,8 +88,6 @@ assertEqual(
   'pickPanelSlot still reaches an already open panel even if crowding later disabled its slot'
 )
 
-// A bar surface is built per monitor, so a panel hotkey has one live copy of
-// the widget per screen to choose between.
 const internal = { moduleName: 'omarchy.audio', visible: true, width: 28, height: 81 }
 const external = { moduleName: 'omarchy.audio', visible: true, width: 28, height: 81 }
 const row = (slot, screenName, opened) => ({ slot, screenName, opened: opened === true })
@@ -135,8 +128,6 @@ assertEqual(
 assertEqual(bar.pickPanelSlot([], 'DP-1'), null, 'bar reports no panel slot when there are none')
 assertEqual(bar.pickPanelSlot(null, 'DP-1'), null, 'bar tolerates a missing panel slot list')
 
-// The section list lives in Util for QML and in BarModel and TrayModel for
-// plain JS; all three run the bar the same way.
 const utilSource = fs.readFileSync(root + '/shell/Commons/Util.qml', 'utf8')
 const utilSections = JSON.parse(utilSource.match(/readonly property var barSections: (\[[^\]]*\])/)[1])
 assertDeepEqual(bar.sections, ['left', 'centerBegin', 'center', 'centerEnd', 'right', 'tray'], 'the bar runs left, centerBegin, center, centerEnd, right, with tray in the tray\'s drawer')
@@ -145,7 +136,6 @@ const trayModel = requireFromRoot('shell/plugins/bar/widgets/TrayModel.js')
 for (const section of bar.sections)
   assert(trayModel.layoutHasWidget({ [section]: ['omarchy.dropbox'] }, 'omarchy.dropbox'), `the tray finds a widget in ${section}`)
 
-// Panel tabbing and positional hotkeys take the center as one section.
 for (const region of ['centerBegin', 'center', 'centerEnd'])
   assertDeepEqual(bar.navigationRegions(region), ['centerBegin', 'center', 'centerEnd'], `panel navigation from ${region} walks all three center sections`)
 assertDeepEqual(bar.navigationRegions('left'), ['left'], 'panel navigation in the left section stays in it')
@@ -160,14 +150,10 @@ for (const region of ['centerBegin', 'center', 'centerEnd']) {
   assertEqual(bar.popoutAlign(region), '', `${region} panels keep icon anchoring`)
 }
 
-// The first and last of several widgets in the centered box grow away from
-// its middle, as centerBegin's and centerEnd's do; one alone grows both ways.
 assertDeepEqual([0, 1, 2].map(index => bar.slotEdge(3, index, 'center', 'end', 'start')), ['end', 'center', 'start'], 'the outer widgets of several grow away from the middle')
 assertEqual(bar.slotEdge(1, 0, 'center', 'end', 'start'), 'center', 'a widget alone in the box grows both ways')
 assertDeepEqual([0, 1].map(index => bar.slotEdge(2, index, 'end', '', '')), ['end', 'end'], 'a section without outer edges hands every widget its own')
 
-// Every widget on the bar has a key it keeps wherever it moves, so each bar
-// surface keeps one widget per key and hands it to whichever section shows it.
 const widgetMemo = {}
 const firstLayout = bar.layoutWidgets({ left: ['t.menu'], center: [{ id: 't.clock', format: 'HH:mm' }], right: [{ id: 't.audio' }] }, widgetMemo)
 assertDeepEqual(Object.keys(firstLayout.sections), bar.sections, 'every section has its list of keys')
@@ -190,9 +176,6 @@ assertEqual(bar.layoutWidgets({ left: ['t.menu'], right: [{ id: 't.audio' }] }, 
 const backLayout = bar.layoutWidgets({ left: ['t.menu'], center: [{ id: 't.clock', format: 'HH:mm:ss' }], right: [{ id: 't.audio' }] }, widgetMemo)
 assert(backLayout.sections.center[0] !== clockKey, 'a widget added again is a new widget')
 
-// The tray's drawer section reaches half the bar's thickness past either end,
-// so an empty one is hit across the thickness, and the stretch only grows as
-// room opens in the section from either end.
 assertDeepEqual(bar.sectionDropZone({ x: 700, y: 3, width: 0, height: 20 }, 26, false), { x: 687, y: 3, width: 26, height: 20 }, 'an empty tray section is hit across the bar\'s thickness')
 assertDeepEqual(bar.sectionDropZone({ x: 4, y: 300, width: 20, height: 30 }, 28, true), { x: 4, y: 286, width: 20, height: 58 }, 'a vertical bar reaches past the section along y')
 const sectionZone = bar.sectionDropZone({ x: 700, y: 0, width: 0, height: 26 }, 26, false)
@@ -212,9 +195,7 @@ assertDeepEqual(bar.traySectionDropTarget(trayRows, bar.sectionDropZone({ x: 660
 assertDeepEqual(bar.traySectionDropTarget([trayRows[1]], sectionZone, { x: 708 }, false), { region: 'tray', after: true }, 'over an empty section, a drop lands in it')
 const besideTray = { id: 'beside' }
 assertDeepEqual(bar.traySectionDropTarget([trayRows[1], dropRow(besideTray, 'right', 705, 30)], sectionZone, { x: 708 }, false, besideTray), { slot: besideTray, after: false }, 'over the dragged widget\'s own room, it goes back')
-// The tray's own ends stay where a drop lands beside the tray, even where its
-// section reaches them with no pinned icons between: here the tray alone in
-// centerEnd, hanging off the center box, with its section first.
+
 const trayAtBox = { id: 'tray' }
 const elsewhen = { id: 'elsewhen' }
 const inSection = { id: 'indicators' }
@@ -231,8 +212,6 @@ assertDeepEqual(bar.sectionDropZone({ x: 400, y: 0, width: 0, height: 26 }, 26, 
 assertDeepEqual(bar.sectionDropZone({ x: 400, y: 0, width: 0, height: 26 }, 26, false, { x: 400, y: 0, width: 40, height: 26 }), { x: 413, y: 0, width: 14, height: 26 }, 'in a tray too short for both, the tray\'s ends still come first')
 assertDeepEqual(bar.sectionDropZone({ x: 4, y: 300, width: 20, height: 30 }, 28, true, { x: 0, y: 260, width: 28, height: 120 }), { x: 4, y: 286, width: 20, height: 58 }, 'a section well inside the tray reaches past it by half the bar\'s thickness as before')
 
-// Two entries with one id keep their own widgets: by their settings first,
-// then in order.
 const dupeMemo = {}
 const dupes = bar.layoutWidgets({ centerBegin: [{ id: 'omarchy.indicators', items: ['Dnd'] }], right: [{ id: 'omarchy.indicators', items: ['NightLight'] }] }, dupeMemo)
 const dnd = dupes.sections.centerBegin[0]
@@ -243,8 +222,7 @@ assertEqual(dupesMoved.sections.left[0], night, 'one of two entries with one id 
 assertEqual(dupesMoved.sections.centerBegin[0], dnd, 'as does the other')
 const dupesChanged = bar.layoutWidgets({ left: [{ id: 'omarchy.indicators', items: ['NightLight'] }], centerBegin: [{ id: 'omarchy.indicators', items: ['Dnd', 'Reminder'] }] }, dupeMemo)
 assertDeepEqual([dupesChanged.sections.left[0], dupesChanged.sections.centerBegin[0]], [night, dnd], 'the one whose settings changed takes the widget its id has left over')
-// One of two entries with one id changing, or going, leaves the other with
-// its own widget, in its own section.
+
 const pairMemo = {}
 const pair = bar.layoutWidgets({ left: [{ id: 't.b', tag: 'x' }, 't.menu'], right: ['t.a', { id: 't.b', tag: 'y' }] }, pairMemo)
 const pairChanged = bar.layoutWidgets({ left: [{ id: 't.b', tag: 'y' }, 't.menu'], right: ['t.a', { id: 't.b', tag: 'y' }] }, pairMemo)
@@ -256,7 +234,6 @@ const bothMoved = bar.layoutWidgets({ left: [{ id: 't.b', tag: 'y' }, { id: 't.b
 assertDeepEqual(bothMoved.sections.left.map(key => bothMoved.entries[key].tag + ':' + key), ['y:' + both.sections.right[1], 'x:' + both.sections.right[0]], 'two entries with one id moved to another section, and reordered, each keep their own widget')
 const pairGone = bar.layoutWidgets({ left: ['t.menu'], right: ['t.a', { id: 't.b', tag: 'z' }] }, pairMemo)
 assertEqual(pairGone.sections.right[1], pair.sections.right[1], 'with its twin gone, a changed entry keeps its own widget rather than the one going')
-// Ids are anything a layout says.
 const protoMemo = {}
 for (const id of ['constructor', 'hasOwnProperty', 'toString', '__proto__']) {
   bar.layoutWidgets({ right: [{ id }] }, protoMemo)
@@ -275,15 +252,10 @@ const sameMemo = {}
 const twins = bar.layoutWidgets({ right: ['t.a', 't.a'] }, sameMemo)
 assertDeepEqual(bar.layoutWidgets({ right: ['t.a', 't.a'] }, sameMemo).sections.right, twins.sections.right, 'identical entries keep their keys in order')
 
-// One of two entries with one id changed to match the other keeps its own
-// widget, as does the other.
 const matchMemo = {}
 const matchBefore = bar.layoutWidgets({ right: [{ id: 't.clock', format: 'A' }, { id: 't.clock', format: 'B' }] }, matchMemo).sections.right
 assertDeepEqual(bar.layoutWidgets({ right: [{ id: 't.clock', format: 'B' }, { id: 't.clock', format: 'B' }] }, matchMemo).sections.right, matchBefore, 'an entry changed to match its twin keeps its own widget')
 
-// A move the bar writes itself says which widget went where, so each of two
-// widgets alike in every way keeps its own instance: the dragged one where it
-// lands, the other where it was.
 const dragMemo = {}
 const dragFrom = bar.layoutWidgets({ left: ['t.menu'], right: ['t.a', 't.ind', 't.c', 't.ind'] }, dragMemo).sections
 const [firstInd, secondInd] = [dragFrom.right[1], dragFrom.right[3]]
@@ -312,8 +284,6 @@ const turned = bar.layoutWidgets({ right: [{ id: 'local.x', exec: 'date' }] }, t
 assert(turned !== plain, 'an entry that becomes a custom module gets a new widget')
 assert(bar.layoutWidgets({ right: [{ id: 'local.x' }] }, turnMemo).sections.right[0] !== turned, 'as does a custom module that stops being one')
 
-// A section's rows hold just their keys, so a row is the same object for as
-// long as it is shown, and the model only adds, moves and removes rows.
 const rowMemo = {}
 const firstRows = bar.sectionRows(['a#1', 'b#2'], [], rowMemo)
 assertDeepEqual(firstRows, [{ key: 'a#1', kind: 'widget' }, { key: 'b#2', kind: 'widget' }], 'a widget\'s row is its key')
@@ -331,8 +301,6 @@ assertDeepEqual(
   'an empty section holds just the spacer'
 )
 
-// A layout places items on whole pixels, so the places get whole lengths
-// that add up to the rounded room, however it is split between them.
 for (const extent of [29, 30, 47]) {
   for (const shares of [{ 0: 1 }, { 0: 0.5, 3: 0.5 }, { 0: 0.33, 1: 0.33, 2: 0.34 }, { 1: 0.71, 2: 0.29 }, { 0: 0.05, 2: 0.15, 4: 0.8 }]) {
     const lengths = bar.roomLengths(extent, shares)

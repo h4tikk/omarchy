@@ -73,9 +73,7 @@ function canonicalColor(value, alpha) {
   return s
 }
 
-// "bevel(a b)" and "bevel(a b c d)": the colors of a raised edge, from the light
-// outside of its top left to the dark outside of its bottom right. Two colors
-// make one ring, four an outer and an inner one. Reversed, the edge is sunken.
+
 function bevelColors(value) {
   var m = String(value || "").match(/^\s*bevel\(([^()]*)\)\s*$/)
   if (!m) return []
@@ -83,15 +81,12 @@ function bevelColors(value) {
   return colors.length === 2 || colors.length === 4 ? colors : []
 }
 
-// The rings of a bevel, outermost first, each as { light, dark }.
 function bevelRings(colors) {
   if (!colors || colors.length < 2) return []
   if (colors.length < 4) return [{ light: colors[0], dark: colors[1] }]
   return [{ light: colors[0], dark: colors[3] }, { light: colors[1], dark: colors[2] }]
 }
 
-// "stripes(#rrggbb #rrggbb [px])": lines of two colors in turn, px high each,
-// one unless given.
 function stripes(value) {
   var m = String(value || "").match(/^\s*stripes\(\s*(#[0-9A-Fa-f]{6})\s+(#[0-9A-Fa-f]{6})(?:\s+([1-9]\d?))?\s*\)\s*$/)
   return m ? { colors: [m[1], m[2]], size: Number(m[3] || 1) } : null
@@ -201,22 +196,15 @@ function appendArc(path, rx, ry, sweep, point) {
   else path.push("L", point.x, point.y)
 }
 
-// the compositor's corner boundary is |x/rx|^power + |y/ry|^power = 1.
-// Keep chamfers exact and circular corners native; approximate other powers
-// to 0.05 logical pixels, with a bounded subdivision depth.
 function roundingPower(value) {
   var n = Number(value)
   return isFinite(n) ? Math.max(1, Math.min(n, 10)) : 2
 }
 
-// the compositor scales the configured rounding radius to preserve perceived
-// roundness as the corner power changes.
 function effectiveRadius(radius, power) {
   return Math.max(0, Number(radius) || 0) * roundingPower(power) / 2
 }
 
-// Concentric chamfers lose border width along the diagonal. Match the compositor's
-// correction below power 2, per axis for asymmetric borders.
 function chamferCorrection(power) {
   return (Math.sqrt(2) - 1) * Math.max(2 - roundingPower(power), 0)
 }
@@ -256,8 +244,6 @@ function cornerPoints(boundary, side) {
   return points
 }
 
-// The corners along a border's inner edge, or null when the border leaves no
-// room for them and covers the whole surface.
 function innerRadii(w, h, outer, widths, power) {
   var iw = w - widths.left - widths.right
   var ih = h - widths.top - widths.bottom
@@ -277,17 +263,11 @@ function innerRadii(w, h, outer, widths, power) {
     }
   }
   var radii = radiiFor(1 - correction)
-  // Near the size limit there may be no room for the chamfer correction;
-  // keep the original inset instead of filling the entire surface.
   if (correction > 0 && !radiiFit(iw, ih, radii)) radii = radiiFor(1)
 
-  // Normalizing an inner radius that cannot fit can move its tangent beyond
-  // the outer rounded boundary. Winding fill may then paint outside the outer
-  // contour. Conservatively treat that rounded interior as consumed instead.
   return radiiFit(iw, ih, radii) ? radii : null
 }
 
-// The fill of a surface, optionally inset to the inner edge of its border.
 function surfacePath(w, h, radius, power, inset) {
   var r = Math.max(0, Number(radius) || 0)
   var radii = { tlrx: r, tlry: r, trrx: r, trry: r, brrx: r, brry: r, blrx: r, blry: r }
@@ -406,8 +386,6 @@ function runPath(outer, inner, start, length) {
 }
 
 function radiiFit(w, h, r) {
-  // A scaled radius can land a few ulps above an exact half-height; that
-  // should not turn a thin border into an all-surface fill.
   var epsilon = 1e-7
   return r.tlrx + r.trrx <= w + epsilon
     && r.blrx + r.brrx <= w + epsilon
@@ -415,11 +393,6 @@ function radiiFit(w, h, r) {
     && r.trry + r.brry <= h + epsilon
 }
 
-// Internal geometry output used by ringPath and focused topology tests.
-// Connected enabled-side runs share one closed contour; opposite-only sides
-// need two. The all-sides case is one compound winding path with a reversed
-// inner loop. Disabled sides never require touching or epsilon-offset inner
-// geometry, so a zero/zero rounded corner emits no border pixels.
 function borderPaths(w, h, radius, widths, power) {
   w = Math.max(0, Number(w) || 0)
   h = Math.max(0, Number(h) || 0)

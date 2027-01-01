@@ -3,10 +3,6 @@ import QtQuick
 import qs.Commons as Commons
 import "BorderGeometry.js" as Geometry
 
-// Central border-spec factory for shell surfaces and controls. A spec carries
-// color, optional gradient or bevel, and top/right/bottom/left widths so renderers can
-// choose the cheap Rectangle path or the Shape-ring path without duplicating
-// theme parsing logic.
 QtObject {
   id: root
 
@@ -125,9 +121,6 @@ QtObject {
     var fallback = cssColor(fallbackColor, opacity)
     var primaryRaw = String(raw || "").replace(/^\s+|\s+$/g, "")
 
-    // A bevel's own colors are its light and its shade, so the alpha that
-    // softens a flat border is left out of it. It only has square corners:
-    // BorderOverlay gives rounded ones a plain border in the last color.
     var bevel = Geometry.bevelColors(primaryRaw).map(function(color) { return cssColor(color, 1) })
     if (bevel.length > 0) {
       return { color: bevel[bevel.length - 1], gradient: { colors: [], angle: 0, enabled: false }, bevel: bevel }
@@ -137,9 +130,6 @@ QtObject {
     var color = primary.colors.length > 0 ? primary.colors[0] : fallback
     var gradient = primary.enabled ? primary : { colors: [], angle: 0, enabled: false }
 
-    // Backward compatibility for existing configs written during the separate
-    // border-gradient experiment. New configs put solid colors and gradients in
-    // the same border token.
     if (!gradient.enabled && String(legacyGradientRaw || "").replace(/^\s+|\s+$/g, "").length > 0) {
       var legacy = resolvedGradient(legacyGradientRaw, color, opacity)
       if (legacy.enabled) gradient = legacy
@@ -153,7 +143,7 @@ QtObject {
     var legacyGradientRaw = valueOr(section, token === "border" ? ["border-gradient"] : [token + "-gradient", "border-gradient"])
     var resolved = borderValue(resolveValueRef(value(section, token)), fallbackColor, opacity, legacyGradientRaw)
 
-    // A theme's picture frame takes the place of the card's border, in each of its states.
+ 
     var frame = token.indexOf("border") === 0 ? String(value(section, "frame-image")) : ""
     if (frame !== "") {
       return Object.assign(flat(resolved.color, value(section, "frame-size")), { image: "file://" + Commons.Color.currentThemePath + "/" + frame })
@@ -223,16 +213,11 @@ QtObject {
     return { color: resolved.color, widths: controlWidths(prefix), gradient: resolved.gradient, bevel: resolved.bevel }
   }
 
-  // The spec with a text field's or a held button's own border, when the theme
-  // gives it one: [controls] field-border, pressed-border. The widths stay, so
-  // nothing moves.
   function controlSpecOr(token, spec) {
     var raw = String(Style.styleOverrides[token + "-border"] || "")
     return raw === "" ? spec : Object.assign(borderValue(raw, spec.color, 1, ""), { widths: spec.widths })
   }
 
-  // The edge of an item on the bar, by widths of its own: the bar's belong to
-  // the bar.
   function barItemSpec(token) {
     if (value("bar", token) === "") return none()
     var width = function(side) { return value("bar", token + "-width" + side) }
@@ -240,7 +225,6 @@ QtObject {
     return Object.assign(surfaceSpec("bar", token, "transparent", 0), { widths: widths })
   }
 
-  // The lines a surface has over its background, or null.
   function texture(section) { return Geometry.stripes(value(section, "background-texture")) }
 
   function withWidth(spec, width) {

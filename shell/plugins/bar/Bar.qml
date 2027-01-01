@@ -18,6 +18,8 @@ Item {
   property var barWidgetRegistry: fallbackBarWidgetRegistry
   property var pluginRegistry: null
   property var barConfig: ({})
+  readonly property int moduleInset: Math.min(4, Math.max(0, barConfig?.moduleInset ?? 2))
+  readonly property color panelFill: Qt.alpha(background, (barConfig?.opacity ?? 100) / 100)
   readonly property bool modular: barConfig?.background === "modules"
   readonly property int panelRadius: Style.cornerRadius
   property var shell: null
@@ -2183,7 +2185,7 @@ Item {
 
         anchors.fill: parent
         radius: root.panelRadius
-        color: root.modular || root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background)
+        color: root.modular || root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.panelFill)
         borderSpec: solid ? Border.surfaceSpec("bar", "border", root.background, 0) : Border.none()
         texture: solid ? Border.texture("bar") : null
       }
@@ -3410,12 +3412,12 @@ Item {
       clip: slot.dragSource || slot.removalPending
 
       Rectangle {
-        x: 2
-        y: 2
-        width: Math.max(0, (root.vertical ? root.barSize : slot.backgroundSpan) - 4)
-        height: Math.max(0, (root.vertical ? slot.backgroundSpan : root.barSize) - 4)
+        x: root.vertical ? 2 : root.moduleInset
+        y: root.vertical ? root.moduleInset : 2
+        width: Math.max(0, (root.vertical ? root.barSize : slot.backgroundSpan) - 2 * x)
+        height: Math.max(0, (root.vertical ? slot.backgroundSpan : root.barSize) - 2 * y)
         visible: root.modular && slot.backgroundSpan > 4
-        color: root.background
+        color: root.panelFill
         radius: Math.min(root.panelRadius, width / 2, height / 2)
       }
 

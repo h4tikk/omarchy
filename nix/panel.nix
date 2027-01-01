@@ -16,5 +16,22 @@ in {
       description = "Named palettes containing background, foreground and accent.";
     };
   };
-  config = lib.mkIf cfg.enable { environment.systemPackages = [ package ]; };
+  config = lib.mkIf cfg.enable {
+    environment.systemPackages = [ package ];
+    security.pam.services.omarchy-lock = {};
+    systemd.user.services.omarchy-screen-lock = {
+      description = "Quickshell session lock";
+      partOf = [ "graphical-session.target" ];
+      restartIfChanged = false;
+      serviceConfig = {
+        Type = "notify";
+        NotifyAccess = "all";
+        TimeoutStartSec = "infinity";
+        ExecStart = "${package}/bin/omarchy-lock";
+        Restart = "on-failure";
+        RestartSec = 1;
+        UMask = "0077";
+      };
+    };
+  };
 }

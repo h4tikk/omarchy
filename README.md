@@ -22,9 +22,13 @@ Commands use the running panel's IPC endpoint. Use executables from the same pac
 
 The launcher uses Quickshell DesktopEntries. It does not interpret typed shell commands. Application history stores up to 30 desktop IDs. The active application icon requires foreign-toplevel support. Right or middle click on the icon closes that window. Workspaces and the keyboard layout appear on Umbriel where the compositor exposes them via its event stream.
 
+## Session lock
+
+The NixOS panel module installs a separate Quickshell locker and the omarchy-lock PAM service. Bind `systemctl --user start omarchy-screen-lock.service` to a shortcut and the before-sleep hook. The service reports readiness once the compositor confirms the session lock. It requires the Wayland ext-session-lock protocol. It uses the panel wallpaper with blur and a solid fallback. Restarting the panel leaves the locker running.
+
 ## Settings
 
-Edit [default/settings.json](default/settings.json) for the initial layout. In the settings window, start, center and end are relative to the panel edge. Drag widgets to reorder. Settings persist in `$XDG_STATE_HOME/omarchy-panel/state.json` (normally `~/.local/state/omarchy-panel/state.json`). Resetting the panel restores the configured theme and bar without clearing the wallpaper or history.
+Edit [default/settings.json](default/settings.json) for the initial layout. In the settings window, start, center and end are relative to the panel edge. Drag a tile into the left, center or right column. The insertion line shows its new position. Click × to hide a tile and drag it back from the hidden list to restore it. Settings persist in `$XDG_STATE_HOME/omarchy-panel/state.json` (normally `~/.local/state/omarchy-panel/state.json`). Resetting the panel restores the configured theme and bar without clearing the wallpaper or history.
 
 The settings UI is in [shell/settings/PanelSettings.qml](shell/settings/PanelSettings.qml). The palette applies to the panel and its own windows. Wallpaper selection draws a background layer on all outputs. It does not edit GTK, Qt, terminal, compositor or other desktop configuration. Leave wallpaper empty when another shell manages the background.
 

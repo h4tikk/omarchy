@@ -88,8 +88,8 @@ ShellRoot {
     return Object.keys(config.bar.layout).find(section =>
       config.bar.layout[section].some(entry => entry.id === "omarchy." + key)) || ""
   }
-  function place(key, section) {
-    mutateShellConfig(draft => Config.place(draft.bar.layout, "omarchy." + key, section))
+  function place(key, section, index) {
+    mutateShellConfig(draft => Config.place(draft.bar.layout, "omarchy." + key, section, index))
   }
   function resetPanel() {
     const next = Object.assign({}, saved)
@@ -182,7 +182,7 @@ ShellRoot {
         switch (key) {
         case "launcher": return root.distroIcon
         case "clock": return Qt.formatDateTime(clock.date, vertical ? "HH\nmm" : "HH:mm")
-        case "keyboard": return "\uf11c"
+        case "keyboard": return root.keyboard
         case "media": return root.player ? (root.player.isPlaying ? "\uf04c" : "\uf04b") : ""
         case "audio": return !root.sink || root.sink.audio?.muted ? "\uf026" : "\uf028"
         case "battery": return root.battery?.isLaptopBattery ? String.fromCharCode(0xf244 - Math.round(root.battery.percentage * 4)) : ""
@@ -216,8 +216,8 @@ ShellRoot {
         anchors.centerIn: parent
         color: !item.bar?.transparent && (mouse.containsMouse || item.key === "launcher")
           ? C.Color.accent : (item.bar?.barForeground ?? C.Color.foreground)
-        font.pixelSize: item.key === "clock" ? (item.vertical ? 11 : 14) : item.key === "launcher" ? 18 : 15
-        font.family: item.key === "clock" ? C.Style.font.family : symbols.name
+        font.pixelSize: item.key === "keyboard" ? 14 : item.key === "clock" ? (item.vertical ? 11 : 14) : item.key === "launcher" ? 18 : 15
+        font.family: item.key === "clock" || item.key === "keyboard" ? C.Style.font.family : symbols.name
         horizontalAlignment: Text.AlignHCenter
         text: item.label
         textFormat: Text.PlainText

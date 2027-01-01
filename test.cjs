@@ -379,3 +379,11 @@ assert(config.distroIcon('ID="nixos"\nID_LIKE=arch') === "", "prefer distro o
 assert(config.distroIcon('ID=derivative\nID_LIKE="linux arch"') === "", "recognize Arch derivatives")
 assert(config.distroIcon("ID=void") === "", "recognize Void Linux")
 assert(config.distroIcon("BUILD_ID=arch") === "◈", "ignore unrelated release fields")
+
+const ordered = { left: [{id:"a", size:3},{id:"b"},{id:"c"}], center: [], right: [{id:"d"}] }
+config.place(ordered,"a","left",3)
+assert(ordered.left.map(e => e.id).join("") === "bca", "move downward past previous position")
+config.place(ordered,"a","right",0)
+assert(ordered.left.length === 2 && ordered.right[0].size === 3, "insert before first widget without losing settings")
+config.place(ordered,"d","right",0)
+assert(ordered.right.map(e => e.id).join("") === "da", "move upward within a section")

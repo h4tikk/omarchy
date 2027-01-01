@@ -39,14 +39,18 @@ function remember(history, id) {
   return [id, ...history.filter(value => value !== id)].slice(0, 30)
 }
 
-function place(layout, id, section) {
+function place(layout, id, section, index) {
+  const previous = section ? layout[section].findIndex(entry => entry.id === id) : -1
   let selected = { id: id }
   for (const key of Object.keys(layout)) {
     const entries = layout[key]
     selected = entries.find(e => e.id === id) || selected
     layout[key] = entries.filter(e => e.id !== id)
   }
-  if (section) layout[section].push(selected)
+  if (!section) return
+  const target = layout[section]
+  const at = index === undefined ? target.length : index - (previous >= 0 && previous < index ? 1 : 0)
+  target.splice(Math.max(0, at), 0, selected)
 }
 
 if (typeof module !== "undefined") module.exports = { distroIcon, normalize, rank, remember, place }

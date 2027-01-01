@@ -112,33 +112,7 @@ ColumnLayout {
       }
       Item { Layout.fillHeight: true }
     }
-    ColumnLayout {
-      Caption { text: "Выбери секцию для каждого виджета" }
-      ListView {
-        Layout.fillHeight: true
-        Layout.fillWidth: true
-        clip: true
-        model: Object.keys(editor.host.widgetNames)
-        spacing: 6
-        delegate: RowLayout {
-          id: widget
-          required property string modelData
-          readonly property string section: editor.host.sectionFor(modelData)
-          width: ListView.view.width - 15
-          Caption { Layout.fillWidth: true; text: editor.host.widgetNames[widget.modelData] }
-          Repeater {
-            model: ["left", "center", "right", ""]
-            Choice {
-              required property int index
-              required property string modelData
-              text: ["Начало", "Центр", "Конец", "Скрыть"][index]
-              selected: widget.section === modelData
-              onClicked: editor.host.place(widget.modelData, modelData)
-            }
-          }
-        }
-      }
-    }
+    WidgetLayout { host: editor.host }
     ColumnLayout {
       Caption { text: editor.host.expand(editor.config.wallpaperDir); Layout.fillWidth: true; opacity: 0.75 }
       Process {
